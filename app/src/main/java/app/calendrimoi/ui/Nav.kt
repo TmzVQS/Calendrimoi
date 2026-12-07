@@ -1,0 +1,84 @@
+package app.calendrimoi.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import app.calendrimoi.CalendrimoiApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+enum class Tab(val label: String) { MONTH("Mois"), AGENDA("Agenda"), DAY("Jour"), CALENDARS("Calendriers") }
+
+enum class Page(val title: String) {
+    REMINDERS("Rappels"),
+    BACKUP("Sauvegarde"),
+    DISPLAY("Affichage"),
+    WIDGETS("Widgets"),
+    UPDATES("Mises à jour"),
+    ABOUT("À propos et confidentialité"),
+}
+
+/** D'où l'on veut importer (pour montrer le bon mode d'emploi). */
+enum class Source(val label: String) { GOOGLE("Google Agenda"), PROTON("Proton Calendar"), APPLE("Calendrier d'Apple (iCloud)"), OTHER("Autre agenda") }
+
+sealed interface Route {
+    val title: String
+
+    data class EventView(val eventId: Long, val start: LocalDateTime) : Route { override val title = "Évènement" }
+    class EventEdit(val draft: EventDraft) : Route { override val title = if (draft.id == 0L) "Nouvel évènement" else "Modifier" }
+    data object Settings : Route { override val title = "Réglages" }
+    data class Sub(val page: Page) : Route { override val title = page.title }
+    data object Search : Route { override val title = "Rechercher" }
+    /** Importer / se connecter (Google, Proton, Apple…). */
+    data object Connect : Route { override val title = "Importer ou relier un agenda" }
+    data class Guide(val source: Source) : Route { override val title = source.label }
+    data object DeviceLink : Route { override val title = "Agendas du téléphone" }
+    data class Subscribe(val source: Source, val url: String = "") : Route { override val title = "S'abonner par un lien" }
+    data class CalendarEdit(val id: Long) : Route { override val title = if (id == 0L) "Nouveau calendrier" else "Calendrier" }
+}
+
+/** Saisie rapide ouverte (avec le jour et l'heure proposés). */
+data class QuickAddRequest(val day: LocalDate? = null, val time: LocalTime? = null, val text: String = "")
+
+/** Navigation : un onglet, une pile d'écrans par-dessus, le jour choisi et la saisie rapide. */
+class Nav {
+    var tab by mutableStateOf(Tab.MONTH)
+    val stack = mutableStateListOf<Route>()
+    /** Jour choisi (commun au mois et au jour). */
+    var day by mutableStateOf(LocalDate.now())
+    var quickAdd by mutableStateOf<QuickAddRequest?>(null)
+    /** Message bref en bas de l'écran, avec une action facultative. */
+    var toast by mutableStateOf<Toast?>(null)
+
+    fun push(r: Route) { stack += r }
+    fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false
+    fun replace(r: Route) { if (stack.isNotEmpty()) stack[stack.lastIndex] = r else stack += r }
+    fun home(t: Tab) { stack.clear(); tab = t }
+    fun say(text: String, action: String? = null, onAction: (() -> Unit)? = null) { toast = Toast(text, action, onAction) }
+    /** Montre un jour (dans l'onglet Mois, ou Jour si on y est). */
+    fun show(d: LocalDate) { day = d; stack.clear(); if (tab != Tab.DAY) tab = Tab.MONTH }
+}
+
+data class Toast(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
+
+val LocalNav = staticCompositionLocalOf<Nav> { error("Nav") }
+val LocalApp = staticCompositionLocalOf<CalendrimoiApp> { error("App") }
+
+/** Charge des données hors du fil principal ; recharge quand la base change ou quand une clé change. */
+@Composable
+fun <T> load(vararg keys: Any?, block: suspend CalendrimoiApp.() -> T): State<T?> {
+    val app = LocalApp.current
+    val version by app.repo.version.collectAsState()
+    return produceState<T?>(null, version, *keys) {
+        value = withContext(Dispatchers.IO) { app.block() }
+    }
+}

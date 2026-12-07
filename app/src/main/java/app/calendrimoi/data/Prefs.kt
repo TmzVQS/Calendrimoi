@@ -1,0 +1,96 @@
+package app.calendrimoi.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+/** Réglages de l'appli (privés au téléphone ; les portables sont repris dans la sauvegarde). */
+class Prefs(context: Context, name: String = "calendrimoi") {
+    private val sp: SharedPreferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+
+    /** 0 = comme le système, 1 = clair, 2 = sombre. */
+    private val _theme = MutableStateFlow(sp.getInt("theme", 0))
+    val theme: StateFlow<Int> = _theme.asStateFlow()
+    fun setTheme(v: Int) { sp.edit { putInt("theme", v) }; _theme.value = v }
+
+    var onboarded by bool("onboarded", false)
+    /** Autorisation des notifications déjà demandée une fois depuis l'écran principal. */
+    var askedNotifications by bool("asked_notifications", false)
+    /** Calendrier proposé pour les nouveaux évènements. */
+    var defaultCalendar by long("default_calendar", 0L)
+    /** Durée par défaut d'un rendez-vous (minutes). */
+    var defaultDuration by int("default_duration", 60)
+    /** Rappel par défaut (minutes avant ; -1 = aucun). */
+    var defaultReminder by int("default_reminder", 30)
+    /** Rappel par défaut d'une journée entière (voir Fmt.reminderChoicesAllDay ; -100000 = aucun). */
+    var defaultReminderAllDay by int("default_reminder_all_day", -540)
+    var showHolidays by bool("holidays", true)
+    var showWeekNumbers by bool("week_numbers", false)
+    /** Onglet affiché à l'ouverture (0 = mois, 1 = agenda, 2 = jour). */
+    var startTab by int("start_tab", 0)
+    var remindersOn by bool("reminders_on", true)
+    var snoozeMin by int("snooze_min", 10)
+    /** Rappels aussi pour les agendas liés (Google…) ; à couper si l'appli Google Agenda prévient déjà. */
+    var remindLinked by bool("remind_linked", true)
+    /** Dernier rappel envoyé (heure du déclenchement, ms) : pour ne pas le renvoyer. */
+    var lastReminderFired by long("last_reminder_fired", 0L)
+
+    // --- Mises à jour ---
+    var autoCheckUpdates by bool("auto_updates", true)
+
+    // --- Sauvegarde ---
+    var backupSecret by string("backup_secret")
+    var backupAuto by bool("backup_auto", true)
+    /** Fichier de sauvegarde (adresse content://) : toujours le même, mis à jour à chaque changement. */
+    var backupUri by string("backup_uri")
+    var backupWhere by string("backup_where")
+    var backupLast by long("backup_last", 0L)
+    var backupError by string("backup_error")
+
+    /** Réglages repris dans une sauvegarde. */
+    private val portable = listOf(
+        "theme", "default_duration", "default_reminder", "default_reminder_all_day", "holidays", "week_numbers", "start_tab",
+        "reminders_on", "snooze_min", "remind_linked", "auto_updates",
+    )
+
+    fun exportJson(): JSONObject {
+        val o = JSONObject()
+        for (k in portable) sp.all[k]?.let { o.put(k, it) }
+        return o
+    }
+
+    fun importJson(o: JSONObject) {
+        sp.edit {
+            for (k in portable) if (o.has(k)) when (val v = o.get(k)) {
+                is Boolean -> putBoolean(k, v)
+                is Int -> putInt(k, v)
+                is Long -> putInt(k, v.toInt())
+                is String -> putString(k, v)
+            }
+        }
+        _theme.value = sp.getInt("theme", 0)
+    }
+
+    private fun bool(key: String, def: Boolean) = object : ReadWriteProperty<Any, Boolean> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = sp.getBoolean(key, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Boolean) = sp.edit { putBoolean(key, value) }
+    }
+    private fun int(key: String, def: Int) = object : ReadWriteProperty<Any, Int> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = sp.getInt(key, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Int) = sp.edit { putInt(key, value) }
+    }
+    private fun long(key: String, def: Long) = object : ReadWriteProperty<Any, Long> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = sp.getLong(key, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Long) = sp.edit { putLong(key, value) }
+    }
+    private fun string(key: String) = object : ReadWriteProperty<Any, String> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = sp.getString(key, "") ?: ""
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: String) = sp.edit { putString(key, value) }
+    }
+}

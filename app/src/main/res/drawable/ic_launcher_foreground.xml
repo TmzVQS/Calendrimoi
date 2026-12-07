@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Page de calendrier : anneaux, en-tête, grille de jours, un jour mis en avant -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,36h40a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-40a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z"/>
+    <path android:fillColor="#33000000" android:pathData="M28,46h52v3h-52z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40,30a2.5,2.5 0,0 1,5 0v9a2.5,2.5 0,0 1,-5 0z M63,30a2.5,2.5 0,0 1,5 0v9a2.5,2.5 0,0 1,-5 0z"/>
+    <path android:fillColor="#4D4A55D6" android:pathData="M35,54h7v6h-7z M46,54h7v6h-7z M57,54h7v6h-7z M35,64h7v6h-7z M46,64h7v6h-7z"/>
+    <path android:fillColor="#FF4A55D6" android:pathData="M68,67m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0"/>
+</vector>
