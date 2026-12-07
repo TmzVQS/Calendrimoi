@@ -227,7 +227,10 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        // Une ligne qui rapetisse avec un gros texte, au lieu d'être coupée
+        androidx.compose.foundation.text.BasicText(text, maxLines = 1, softWrap = false,
+            style = MaterialTheme.typography.labelLarge.copy(color = androidx.compose.material3.LocalContentColor.current),
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp))
     }
 }
 
@@ -344,3 +347,17 @@ fun ColorDot(color: Color, size: Int = 10) {
 }
 
 val ScreenPadding = PaddingValues(horizontal = 16.dp)
+
+/**
+ * Libellé court qui rapetisse au lieu de couper un mot (« Sympto-me ») : sur une ligne s'il n'a qu'un mot,
+ * sur deux au plus sinon. Gros texte, écran étroit, pliant fermé.
+ */
+@Composable
+fun FitLabel(text: String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color,
+             textAlign: androidx.compose.ui.text.style.TextAlign? = null, modifier: Modifier = Modifier) {
+    val oneWord = !text.trim().contains(' ')
+    androidx.compose.foundation.text.BasicText(text, modifier, maxLines = if (oneWord) 1 else 2, softWrap = !oneWord,
+        style = style.copy(color = color, textAlign = textAlign ?: style.textAlign),
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp),
+            maxFontSize = style.fontSize, stepSize = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp)))
+}

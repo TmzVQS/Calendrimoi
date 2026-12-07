@@ -109,8 +109,8 @@ fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false) {
     ) {
         Column(Modifier.width(56.dp)) {
             when {
-                o.allDay -> Text("Journée", style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-                day != null && o.multiDay && o.start.toLocalDate() != day -> Text(if (o.lastDay == day) "→ ${Fmt.time(o.end)}" else "Journée", style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                o.allDay -> FitLabel("Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
+                day != null && o.multiDay && o.start.toLocalDate() != day -> FitLabel(if (o.lastDay == day) "→ ${Fmt.time(o.end)}" else "Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
                 else -> {
                     Text(Fmt.time(o.start), style = MaterialTheme.typography.labelLarge, color = if (past) c.textSecondary else c.text)
                     if (o.end > o.start) Text(Fmt.time(o.end), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
