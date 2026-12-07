@@ -89,4 +89,6 @@ L'appli vérifie ensuite elle-même les nouvelles versions (Réglages › Mises 
 scripts/release.sh 1.0.1 "Notes"    # version signée publiée sur GitHub
 ```
 
-Licence MIT.
+## Licence
+
+[GPL-3.0](LICENSE).
