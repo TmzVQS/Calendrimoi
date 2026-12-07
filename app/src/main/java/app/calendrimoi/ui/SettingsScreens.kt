@@ -1,5 +1,6 @@
 package app.calendrimoi.ui
 
+import androidx.compose.material.icons.filled.SyncAlt
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Intent
@@ -69,6 +70,7 @@ fun SettingsScreen(padding: PaddingValues) {
                     backup.error.isNotBlank() -> "Problème : ${backup.error}"
                     else -> "Chiffrée, automatique · ${ago(backup.last)}"
                 }, Icons.Default.Backup, iconTint = if (!app.backup.hasPassword || backup.error.isNotBlank()) Palette.colors.warn else null) { nav.push(Route.Sub(Page.BACKUP)) }
+                RowItem("Importer un agenda", "Google, Proton, Apple, Outlook, fichier .ics…", Icons.Default.SyncAlt) { nav.push(Route.Connect) }
                 RowItem("Rappels", if (app.prefs.remindersOn) "Par défaut : ${Fmt.reminder(app.prefs.defaultReminder, false).lowercase()}" else "Désactivés", Icons.Default.Notifications) { nav.push(Route.Sub(Page.REMINDERS)) }
                 RowItem("Affichage", "Thème, jours fériés, numéros de semaine", Icons.Default.Palette) { nav.push(Route.Sub(Page.DISPLAY)) }
                 RowItem("Widgets", "Vos rendez-vous sur l'écran d'accueil", Icons.Default.Widgets) { nav.push(Route.Sub(Page.WIDGETS)) }
@@ -227,7 +229,7 @@ private fun BackupPage() {
     var auto by remember { mutableStateOf(app.prefs.backupAuto) }
     val restore = rememberRestore()
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u ->
-        if (u != null) { app.backup.useFile(u); scope.launch { app.backup.runNow() } }
+        if (u != null) { app.backup.useFile(u); if (app.backup.hasPassword) scope.launch { app.backup.runNow() } }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -260,6 +262,13 @@ private fun BackupPage() {
                 scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") }
             }, enabled = pw1.length >= BackupCrypto.MIN_PASSWORD && pw1 == pw2)
             if (changing) TextButton({ changing = false }) { Text("Annuler") }
+            if (!changing) {
+                // L'emplacement se choisit avant d'activer : sinon Téléchargements › Calendrimoi
+                Spacer(Modifier.height(10.dp))
+                Text("Enregistrée dans : " + app.prefs.backupWhere.ifBlank { "Téléchargements › Calendrimoi" }, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                Spacer(Modifier.height(6.dp))
+                SecondaryButton("Choisir un autre emplacement", { saveAs.launch(Backup.FILE_NAME) }, icon = Icons.Default.FolderOpen)
+            }
         }
         if (hasPw && !changing) MvCard {
             Text(if (state.error.isNotBlank()) "Dernier essai raté" else "Dernière sauvegarde : ${ago(state.last)}", style = MaterialTheme.typography.titleMedium,

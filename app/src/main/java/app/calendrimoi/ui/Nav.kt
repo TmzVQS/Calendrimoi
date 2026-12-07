@@ -28,7 +28,7 @@ enum class Page(val title: String) {
 }
 
 /** D'où l'on veut importer (pour montrer le bon mode d'emploi). */
-enum class Source(val label: String) { GOOGLE("Google Agenda"), PROTON("Proton Calendar"), APPLE("Calendrier d'Apple (iCloud)"), OTHER("Autre agenda") }
+enum class Source(val label: String) { GOOGLE("Google Agenda"), PROTON("Proton Calendar"), APPLE("Calendrier d'Apple (iCloud)"), OUTLOOK("Outlook (Microsoft)"), OTHER("Autre agenda") }
 
 sealed interface Route {
     val title: String

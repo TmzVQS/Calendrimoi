@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SyncAlt
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -358,6 +359,7 @@ fun ConnectScreen(padding: PaddingValues) {
         item { SourceCard(Icons.Default.CalendarMonth, Color(0xFF1A73E8), "Google Agenda", "Relié dans les deux sens par votre compte Google") { nav.push(Route.Guide(Source.GOOGLE)) } }
         item { SourceCard(Icons.Default.Lock, Color(0xFF6D4AFF), "Proton Calendar", "Par un lien de partage ou un fichier") { nav.push(Route.Guide(Source.PROTON)) } }
         item { SourceCard(Icons.Default.PhoneIphone, Color(0xFF555A64), "Calendrier d'Apple (iCloud)", "Par DAVx5, un lien public ou un fichier") { nav.push(Route.Guide(Source.APPLE)) } }
+        item { SourceCard(Icons.Default.Email, Color(0xFF0F6CBD), "Outlook (Microsoft)", "Par l'appli Outlook, un lien publié ou un fichier") { nav.push(Route.Guide(Source.OUTLOOK)) } }
         item { SourceCard(Icons.Default.PhoneAndroid, Color(0xFF00897B), "Agendas déjà sur ce téléphone", "Comptes ajoutés dans Android, DAVx5, Outlook…") { nav.push(Route.DeviceLink) } }
         item { SourceCard(Icons.Default.Public, Color(0xFFF57C00), "Autre lien iCal (webcal)", "Club, école, équipe de sport, jours de collecte…") { nav.push(Route.Subscribe(Source.OTHER)) } }
         item { SourceCard(Icons.Default.Description, Color(0xFF546E7A), "Fichier .ics", "Exporté depuis n'importe quel agenda") { importFile() } }
@@ -510,6 +512,33 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                     }
                 }
             }
+            Source.OUTLOOK -> {
+                item {
+                    Option("Avec l'appli Outlook", "Deux sens") {
+                        Step(1, "Installez l'appli Outlook et connectez votre compte.")
+                        Step(2, "Dans Outlook : Paramètres › votre compte › activez « Synchroniser les calendriers ».")
+                        Step(3, "Revenez ici : vos agendas Outlook sont dans « Agendas du téléphone ».")
+                        Spacer(Modifier.height(8.dp))
+                        PrimaryButton("Agendas du téléphone", { nav.push(Route.DeviceLink) }, icon = Icons.Default.CloudSync)
+                    }
+                }
+                item {
+                    Option("Lien publié", "Lecture seule") {
+                        Step(1, "Sur outlook.com (ordinateur) : Paramètres › Calendrier › Calendriers partagés.")
+                        Step(2, "Dans « Publier un calendrier », choisissez l'agenda et « Peut afficher tous les détails », puis Publier.")
+                        Step(3, "Copiez le lien ICS, puis collez-le ici.")
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.OUTLOOK)) }, icon = Icons.Default.ContentPaste)
+                    }
+                }
+                item {
+                    Option("Fichier .ics", "Une seule fois") {
+                        Step(1, "Outlook sur ordinateur : Fichier › Enregistrer le calendrier (format .ics).")
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Default.Description)
+                    }
+                }
+            }
             Source.OTHER -> item { SecondaryButton("Choisir un fichier .ics", importFile, icon = Icons.Default.Description) }
         }
     }
@@ -627,6 +656,7 @@ fun SubscribeScreen(source: Source, initialUrl: String, padding: PaddingValues) 
                     Source.GOOGLE -> "Collez l'« adresse secrète au format iCal » de votre agenda Google."
                     Source.PROTON -> "Collez le lien de partage de votre agenda Proton."
                     Source.APPLE -> "Collez le lien du calendrier public iCloud (il commence souvent par webcal://)."
+                    Source.OUTLOOK -> "Collez le lien ICS publié depuis outlook.com."
                     Source.OTHER -> "Collez le lien d'un calendrier (.ics ou webcal://)."
                 }, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 Spacer(Modifier.height(10.dp))
