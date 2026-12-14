@@ -55,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import app.calendrimoi.ui.LocalNow
+import app.calendrimoi.ui.rememberClock
 import app.calendrimoi.ui.AgendaScreen
 import app.calendrimoi.ui.CalendarEditScreen
 import app.calendrimoi.ui.CalendarsScreen
@@ -102,7 +104,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by app.prefs.theme.collectAsState()
             CalendrimoiTheme(theme) {
-                CompositionLocalProvider(LocalApp provides app, LocalNav provides nav) {
+                val now by rememberClock()
+                // Minuit passé, appli restée ouverte : le jour affiché suit s'il était « aujourd'hui »
+                var shownToday by remember { mutableStateOf(now.toLocalDate()) }
+                LaunchedEffect(now.toLocalDate()) {
+                    if (nav.day == shownToday) nav.day = now.toLocalDate()
+                    shownToday = now.toLocalDate()
+                }
+                CompositionLocalProvider(LocalApp provides app, LocalNav provides nav, LocalNow provides now) {
                     Root(incomingIcs) { incomingIcs = null }
                 }
             }

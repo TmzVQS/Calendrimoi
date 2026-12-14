@@ -52,7 +52,9 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|fontWeightAdjustment|layoutDirection|locale"
             android:windowSoftInputMode="adjustResize">
+            <!-- Rotation, thème, taille du texte, pliage : l'écran n'est pas recréé (rien de ce qui est en cours n'est perdu) -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

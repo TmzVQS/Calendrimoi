@@ -10,6 +10,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.calendrimoi.CalendrimoiApp
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -94,5 +95,26 @@ fun <T> load(vararg keys: Any?, block: suspend CalendrimoiApp.() -> T): State<T?
     val version by app.repo.version.collectAsState()
     return produceState<T?>(null, version, *keys) {
         value = withContext(Dispatchers.IO) { app.block() }
+    }
+}
+
+/**
+ * Heure actuelle, à la minute : la ligne « maintenant », les rendez-vous passés et « aujourd'hui » suivent l'heure
+ * tant que l'appli est ouverte. Une seule horloge pour toute l'appli, arrêtée quand elle n'est pas à l'écran ;
+ * seuls les éléments qui la lisent sont redessinés, une fois par minute.
+ */
+val LocalNow = androidx.compose.runtime.compositionLocalOf { java.time.LocalDateTime.now() }
+
+@Composable
+fun rememberClock(): State<java.time.LocalDateTime> {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    return produceState(java.time.LocalDateTime.now().withSecond(0).withNano(0), owner) {
+        owner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                val now = java.time.LocalDateTime.now()
+                value = now.withSecond(0).withNano(0)
+                kotlinx.coroutines.delay(60_000L - (now.second * 1000L + now.nano / 1_000_000))
+            }
+        }
     }
 }

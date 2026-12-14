@@ -99,7 +99,7 @@ fun TabHeader(title: String, sub: String? = null, onTitle: (() -> Unit)? = null,
 fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false) {
     val c = Palette.colors
     val nav = LocalNav.current
-    val now = LocalDateTime.now()
+    val now = LocalNow.current
     val past = o.end <= now
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card)
@@ -139,7 +139,7 @@ fun MonthScreen(padding: PaddingValues) {
     val nav = LocalNav.current
     val app = LocalApp.current
     val c = Palette.colors
-    val today = LocalDate.now()
+    val today = LocalNow.current.toLocalDate()
     val base = YearMonth.from(today)
     val pager = rememberPagerState(initialPage = MID + ChronoUnit.MONTHS.between(base, YearMonth.from(nav.day)).toInt()) { PAGES }
     val month = base.plusMonths((pager.currentPage - MID).toLong())
@@ -264,7 +264,7 @@ private fun DayCell(d: LocalDate, inMonth: Boolean, isToday: Boolean, isSelected
 fun AgendaScreen(padding: PaddingValues) {
     val nav = LocalNav.current
     val c = Palette.colors
-    val today = LocalDate.now()
+    val today = LocalNow.current.toLocalDate()
     var past by remember { mutableStateOf(false) }
     val from = if (past) today.minusDays(60) else today
     val days by load(past) { repo.byDay(from, today.plusDays(365)) }
@@ -314,7 +314,7 @@ internal val HOUR: Dp = 60.dp
 fun DayScreen(padding: PaddingValues) {
     val nav = LocalNav.current
     val c = Palette.colors
-    val today = LocalDate.now()
+    val today = LocalNow.current.toLocalDate()
     val pager = rememberPagerState(initialPage = MID + ChronoUnit.DAYS.between(today, nav.day).toInt()) { PAGES }
     LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { nav.day = today.plusDays((it - MID).toLong()) } }
     LaunchedEffect(nav.day) {
@@ -425,8 +425,9 @@ private fun DayTimeline(day: LocalDate, padding: PaddingValues) {
                     }
                 }
                 // Maintenant
-                if (day == LocalDate.now()) {
-                    val now = LocalTime.now()
+                val clock = LocalNow.current
+                if (day == clock.toLocalDate()) {
+                    val now = clock.toLocalTime()
                     val y = HOUR * ((now.hour * 60 + now.minute) / 60f)
                     Row(Modifier.offset(x = gutter - 5.dp, y = y - 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(c.bad))

@@ -204,6 +204,13 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
     private fun Cursor.int(n: String) = getInt(getColumnIndexOrThrow(n))
     private inline fun <T> Cursor.list(f: Cursor.() -> T): List<T> { val out = ArrayList<T>(count); while (moveToNext()) out += f(); return out }
     private val Boolean.int get() = if (this) 1 else 0
+    /** Plusieurs écritures d'un coup (des milliers lors d'une synchronisation : bien plus rapide, et tout ou rien). */
+    fun <T> transaction(block: () -> T): T {
+        val w = writableDatabase
+        w.beginTransaction()
+        try { return block().also { w.setTransactionSuccessful() } } finally { w.endTransaction() }
+    }
+
     private inline fun SQLiteDatabase.inTx(block: SQLiteDatabase.() -> Unit) {
         beginTransaction()
         try { block(); setTransactionSuccessful() } finally { endTransaction() }

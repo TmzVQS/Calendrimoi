@@ -86,6 +86,9 @@ object PcSync {
     class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val data = intent.getByteArrayExtra(EXTRA) ?: return
+            // N'importe quelle appli peut envoyer ce message : un paquet démesuré (taille, nombre de tours de
+            // chiffrement) est ignoré sans calcul, pour ne pas vider la batterie
+            if (data.size > 4_000_000 || BackupCrypto.iterationsOf(data) !in 1_000..BackupCrypto.ITERATIONS) return
             val app = context.applicationContext as CalendrimoiApp
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {

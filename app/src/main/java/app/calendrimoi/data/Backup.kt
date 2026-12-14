@@ -78,6 +78,9 @@ object BackupCrypto {
 
     fun isBackup(data: ByteArray) = data.size > MAGIC.size + 32 && data.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)
 
+    /** Nombre de tours annoncé par un paquet (0 s'il n'en est pas un). */
+    fun iterationsOf(data: ByteArray): Int = if (isBackup(data)) ByteBuffer.wrap(data, MAGIC.size, 4).int else 0
+
     fun decrypt(data: ByteArray, password: CharArray): ByteArray {
         if (!isBackup(data)) throw BackupException("Ce fichier n'est pas une sauvegarde Calendrimoi.")
         val b = ByteBuffer.wrap(data, MAGIC.size, data.size - MAGIC.size)

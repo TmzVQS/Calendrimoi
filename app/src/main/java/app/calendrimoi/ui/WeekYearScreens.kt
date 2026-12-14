@@ -87,7 +87,7 @@ private fun weekRange(monday: LocalDate, today: LocalDate): String {
 fun WeekScreen(padding: PaddingValues) {
     val nav = LocalNav.current
     val c = Palette.colors
-    val today = LocalDate.now()
+    val today = LocalNow.current.toLocalDate()
     val base = mondayOf(today)
     val pager = rememberPagerState(initialPage = MID + ChronoUnit.WEEKS.between(base, mondayOf(nav.day)).toInt()) { PAGES }
     LaunchedEffect(pager) {
@@ -203,7 +203,7 @@ private fun WeekTimeline(monday: LocalDate, today: LocalDate, padding: PaddingVa
             }
             // Maintenant
             if (today in days) {
-                val now = LocalTime.now()
+                val now = LocalNow.current.toLocalTime()
                 val i = days.indexOf(today)
                 val y = HOUR * ((now.hour * 60 + now.minute) / 60f)
                 Box(Modifier.offset(x = gutter, y = y).width(colW * 7).height(1.dp).background(c.bad.copy(alpha = 0.4f)))
@@ -222,7 +222,7 @@ private fun WeekTimeline(monday: LocalDate, today: LocalDate, padding: PaddingVa
 fun YearScreen(padding: PaddingValues) {
     val nav = LocalNav.current
     val c = Palette.colors
-    val today = LocalDate.now()
+    val today = LocalNow.current.toLocalDate()
     val pager = rememberPagerState(initialPage = MID + (nav.day.year - today.year)) { PAGES }
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.collect { p ->

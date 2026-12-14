@@ -158,6 +158,10 @@ class DeviceCalendars(private val context: Context, private val db: Db) {
 
         val local = db.events(cal.id)
         val byExt = local.filter { it.externalId != null }.associateBy { it.externalId!! }
+        db.transaction { merge(local, byExt, incoming) }
+    }
+
+    private fun merge(local: List<Event>, byExt: Map<Long, Event>, incoming: Map<Long, Event>) {
         for ((ext, e) in incoming) {
             val old = byExt[ext]
             if (old == null) db.save(e)
