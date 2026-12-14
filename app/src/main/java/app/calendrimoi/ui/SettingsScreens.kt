@@ -1,5 +1,9 @@
 package app.calendrimoi.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.SyncAlt
 import android.Manifest
 import android.app.AlarmManager
@@ -343,6 +347,15 @@ private fun BackupPage() {
                 color = if (state.error.isNotBlank()) c.bad else c.text)
             if (state.error.isNotBlank()) Text(state.error, color = c.bad, style = MaterialTheme.typography.bodySmall)
             if (state.where.isNotBlank()) Text(state.where, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            // « Calendrimoi (2).sauvegarde » : l'ancien fichier (installation précédente) ne peut pas être remplacé par Android
+            if ((app.prefs.backupUri.isEmpty() || app.prefs.backupUri.contains("media")) && Regex("\\(\\d+\\)\\.sauvegarde$").containsMatchIn(state.where)) {
+                Spacer(Modifier.height(6.dp))
+                Text("Un ancien « ${Backup.FILE_NAME} » (d'une installation précédente) est dans le même dossier : Android ne laisse pas " +
+                    "l'appli le remplacer, d'où ce nouveau nom. Pour n'en garder qu'un, touchez « Choisir un autre emplacement » et " +
+                    "choisissez l'ancien fichier : il sera remplacé et tenu à jour. Vous pourrez ensuite effacer celui-ci.",
+                    style = MaterialTheme.typography.bodySmall, color = c.text,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.warn.copy(alpha = 0.14f)).padding(10.dp))
+            }
             if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent)
             Spacer(Modifier.height(8.dp))
             SwitchRow("Automatique", "À chaque changement", auto) { auto = it; app.prefs.backupAuto = it; if (it) app.backup.schedule(0) }

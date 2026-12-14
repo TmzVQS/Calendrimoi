@@ -78,6 +78,8 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     var backupError by string("backup_error")
     /** Empreinte du dernier contenu sauvegardé : rien n'est réécrit tant qu'il ne change pas. */
     var backupHash by string("backup_hash")
+    /** Modification d'évènement pas encore enregistrée (retrouvée si Android ferme l'appli pendant la saisie). */
+    var pendingDraft by string("pending_draft")
 
     /** Réglages repris dans une sauvegarde. */
     private val portable = listOf(

@@ -270,7 +270,11 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         val action = Nav.TopAction("Enregistrer") { saveNow.value() }
         nav.topAction = action
         nav.unsaved = { d.isChanged() }
-        onDispose { if (nav.topAction === action) { nav.topAction = null; nav.unsaved = null } }
+        onDispose {
+            if (nav.topAction === action) { nav.topAction = null; nav.unsaved = null }
+            // Formulaire quitté (enregistré, abandonné, ou sans changement) : plus rien à retrouver
+            if (!d.parked) app.prefs.pendingDraft = ""
+        }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),

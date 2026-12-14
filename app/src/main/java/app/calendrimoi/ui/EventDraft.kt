@@ -136,10 +136,23 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
     }
 
     private var snapshot: Event? = null
+    /** Mis de côté (un widget ou un rappel a ouvert autre chose) : son brouillon enregistré est gardé. */
+    var parked = false
+    /** Repris après une fermeture de l'appli : compte comme modifié tant qu'il n'est pas enregistré. */
+    private var resumed = false
     /** Le formulaire tel qu'il s'ouvre : sert à savoir s'il a été modifié (une seule fois par brouillon). */
     fun markClean() { if (snapshot == null) snapshot = comparable(build()) }
     /** Quelque chose a changé depuis l'ouverture (pour demander avant de tout perdre). */
-    fun isChanged(): Boolean = snapshot?.let { it != comparable(build()) } ?: false
+    fun isChanged(): Boolean = resumed || (snapshot?.let { it != comparable(build()) } ?: false)
+
+    /** Tout le formulaire, pour le retrouver si Android ferme l'appli pendant la saisie. */
+    fun toJson(): org.json.JSONObject = org.json.JSONObject()
+        .put("original", original?.id ?: 0L).put("occurrence", occurrenceDay?.toString() ?: "")
+        .put("title", title).put("location", location).put("departure", departure).put("travelMode", travelMode).put("notes", notes)
+        .put("allDay", allDay).put("calendarId", calendarId).put("color", color ?: 0).put("hasColor", color != null)
+        .put("startDate", startDate.toString()).put("startTime", startTime.toString()).put("endDate", endDate.toString()).put("endTime", endTime.toString())
+        .put("reminders", org.json.JSONArray(reminders.toList())).put("rrule", if (occurrenceDay != null) "" else rule())
+        .put("whenEdited", whenEdited).put("saved", System.currentTimeMillis())
     private fun comparable(e: Event) = e.copy(uid = "", updated = 0)
 
     fun build(): Event {
@@ -165,6 +178,26 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
                 this.reminders.addAll(reminders)
                 weekdays.add(startDate.dayOfWeek)
             }
+
+        /** Brouillon enregistré par [toJson] (null s'il est trop vieux ou si l'évènement a disparu entre-temps). */
+        fun fromJson(o: org.json.JSONObject, find: (Long) -> Event?): EventDraft? = runCatching {
+            if (System.currentTimeMillis() - o.optLong("saved") > 7 * 24 * 3600_000L) return null
+            val originalId = o.getLong("original")
+            val original = if (originalId != 0L) find(originalId) ?: return null else null
+            val occ = o.getString("occurrence").takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it) }
+            EventDraft(original, occ).apply {
+                title = o.getString("title"); location = o.getString("location"); departure = o.getString("departure")
+                travelMode = o.getString("travelMode"); notes = o.getString("notes"); allDay = o.getBoolean("allDay")
+                calendarId = o.getLong("calendarId"); color = if (o.getBoolean("hasColor")) o.getInt("color") else null
+                startDate = LocalDate.parse(o.getString("startDate")); startTime = LocalTime.parse(o.getString("startTime"))
+                endDate = LocalDate.parse(o.getString("endDate")); endTime = LocalTime.parse(o.getString("endTime"))
+                reminders.clear(); o.getJSONArray("reminders").let { a -> for (i in 0 until a.length()) reminders += a.getInt(i) }
+                if (occ == null) { val r = o.getString("rrule"); setRule(Rrule.parse(r), startDate, r) }
+                if (weekdays.isEmpty()) weekdays.add(startDate.dayOfWeek)
+                whenEdited = o.getBoolean("whenEdited")
+                resumed = true
+            }
+        }.getOrNull()
 
         fun fromEvent(e: Event, rrule: String, calendarId: Long): EventDraft = EventDraft(null).apply {
             this.calendarId = calendarId

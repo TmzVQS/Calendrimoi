@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.calendrimoi.ui.LocalNow
 import app.calendrimoi.ui.rememberClock
 import app.calendrimoi.ui.AgendaScreen
+import app.calendrimoi.ui.EventDraft
 import app.calendrimoi.ui.CalendarEditScreen
 import app.calendrimoi.ui.CalendarsScreen
 import app.calendrimoi.ui.CalendrimoiTheme
@@ -100,6 +101,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as CalendrimoiApp
         nav.tab = when (app.prefs.startTab) { 1 -> Tab.AGENDA; 2 -> Tab.DAY; 3 -> Tab.WEEK; else -> Tab.MONTH }
+        // Modification laissée en cours quand Android a fermé l'appli : on la rouvre
+        resumeDraft(app)
         if (savedInstanceState == null) handle(intent)
         setContent {
             val theme by app.prefs.theme.collectAsState()
@@ -129,7 +132,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        (application as CalendrimoiApp).updater.onAppHidden()
+        val app = application as CalendrimoiApp
+        // Modification en cours : gardée sur le téléphone, au cas où Android fermerait l'appli en arrière-plan
+        val d = (nav.stack.lastOrNull() as? Route.EventEdit)?.draft
+        if (d != null) app.prefs.pendingDraft = if (d.isChanged()) d.toJson().toString() else ""
+        app.updater.onAppHidden()
         super.onStop()
     }
 
@@ -139,6 +146,32 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
+    private fun resumeDraft(app: CalendrimoiApp) {
+        val json = app.prefs.pendingDraft.ifEmpty { return }
+        val d = runCatching { EventDraft.fromJson(org.json.JSONObject(json)) { app.repo.event(it) } }.getOrNull()
+        if (d == null) { app.prefs.pendingDraft = ""; return }
+        nav.push(Route.EventEdit(d))
+        nav.say("Votre modification non enregistrée a été retrouvée.")
+    }
+
+    /**
+     * Ouvre autre chose depuis un widget ou un rappel : les écrans ouverts sont fermés, mais une modification non
+     * enregistrée est mise de côté (et proposée tout de suite) plutôt que perdue.
+     */
+    private fun leaveScreens() {
+        val app = application as CalendrimoiApp
+        val d = (nav.stack.lastOrNull() as? Route.EventEdit)?.draft
+        if (d != null && d.isChanged()) {
+            val json = d.toJson().toString()
+            d.parked = true
+            app.prefs.pendingDraft = json
+            nav.say("Modification non enregistrée mise de côté", "Reprendre") {
+                EventDraft.fromJson(org.json.JSONObject(json)) { app.repo.event(it) }?.let { nav.push(Route.EventEdit(it)) }
+            }
+        }
+        nav.stack.clear(); nav.topAction = null; nav.unsaved = null
+    }
+
     /** Ouvert depuis un widget, un rappel ou un fichier .ics. */
     private fun handle(i: Intent?) {
         i ?: return
@@ -146,11 +179,11 @@ class MainActivity : ComponentActivity() {
         val start = i.getStringExtra(EXTRA_START)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         val day = if (i.hasExtra(EXTRA_DAY)) LocalDate.ofEpochDay(i.getLongExtra(EXTRA_DAY, 0)) else null
         when {
-            i.getBooleanExtra(EXTRA_QUICK_ADD, false) -> { nav.stack.clear(); day?.let { nav.day = it }; nav.quickAdd = QuickAddRequest(day = day) }
+            i.getBooleanExtra(EXTRA_QUICK_ADD, false) -> { leaveScreens(); day?.let { nav.day = it }; nav.quickAdd = QuickAddRequest(day = day) }
             // Jour férié (identifiant négatif, pas dans la base) : sa journée
-            eventId < 0L && start != null -> { nav.stack.clear(); nav.day = start.toLocalDate(); nav.tab = Tab.DAY }
-            eventId != 0L && start != null -> { nav.stack.clear(); nav.day = start.toLocalDate(); nav.push(Route.EventView(eventId, start)) }
-            day != null -> { nav.stack.clear(); nav.day = day; nav.tab = Tab.DAY }
+            eventId < 0L && start != null -> { leaveScreens(); nav.day = start.toLocalDate(); nav.tab = Tab.DAY }
+            eventId != 0L && start != null -> { leaveScreens(); nav.day = start.toLocalDate(); nav.push(Route.EventView(eventId, start)) }
+            day != null -> { leaveScreens(); nav.day = day; nav.tab = Tab.DAY }
             i.action == Intent.ACTION_VIEW && i.data != null && i.data?.scheme != "calendrimoi" -> incomingIcs = i.data
             i.action == Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { incomingIcs = it }
         }
