@@ -414,7 +414,11 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
                     if (t != null && !d.allDay) {
                         // Prévenu 15 min avant l'heure de départ (arrondi aux 5 minutes)
                         val before = (t.minutes + 15 + 4) / 5 * 5
-                        ChipFlow { Chip("Rappel 15 min avant de partir (${Fmt.duration(before.toLong())} avant)", before in d.reminders, { if (before in d.reminders) d.reminders.remove(before) else d.reminders += before }, icon = Icons.Default.NotificationsNone) }
+                        // Une seule heure dans le libellé : celle où le rappel sonne (« 15 min » se compte avant le départ)
+                        val ring = Fmt.time(d.start.minusMinutes(before.toLong()))
+                        ChipFlow { Chip("Me prévenir à $ring (15 min avant de partir)", before in d.reminders, { if (before in d.reminders) d.reminders.remove(before) else d.reminders += before }, icon = Icons.Default.NotificationsNone) }
+                        if (app.prefs.leaveAlert && app.prefs.remindersOn) Text("Et à ${Fmt.time(leaveAt(d.start, t.minutes))}, l'alerte « Il est l'heure de partir ».",
+                            style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
