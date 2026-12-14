@@ -227,10 +227,19 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         if (d.title == initialTitle) null else {
             val p0 = QuickParse.parse(d.title)
             val habit = app.repo.habitFor(p0.title)
-            val p = if (d.original == null && !d.whenEdited) p0.withHabit(habit, LocalDateTime.now()).first else p0
-            val dur = habit?.durationMin?.takeIf { it > 0 && p.time != null && p.durationMin == null && p.endTime == null } ?: app.prefs.defaultDuration
+            var p = if (d.original == null && !d.whenEdited) p0.withHabit(habit, LocalDateTime.now()).first else p0
+            var dur = habit?.durationMin?.takeIf { it > 0 && p.time != null && p.durationMin == null && p.endTime == null } ?: app.prefs.defaultDuration
+            // Rendez-vous déjà à une heure précise : « du mardi » change le jour, pas l'heure (pas de journée entière par erreur)
+            val keepsTime = (d.original != null || d.whenEdited) && !d.allDay && p.time == null && p.date != null
+            if (keepsTime) {
+                p = p.copy(time = d.startTime)
+                dur = java.time.Duration.between(d.start, d.end).toMinutes().toInt().coerceAtLeast(1)
+            }
             val any = p.date != null || p.time != null || p.rrule != null || p.location.isNotEmpty() || p.departure.isNotEmpty() || p.reminderMin != null
-            if (any && p.title.isNotBlank()) p to dur else null
+            // Rien de nouveau par rapport au formulaire : pas de proposition
+            val same = p.rrule == null && p.location.isEmpty() && p.departure.isEmpty() && p.reminderMin == null && p.travelMode.isEmpty() &&
+                p.range(LocalDateTime.now(), dur).let { (s0, e0) -> s0 == d.start && e0 == d.end && (p.time == null) == d.allDay }
+            if (any && !same && p.title.isNotBlank()) p to dur else null
         }
     }
     fun applyUnderstood(p: app.calendrimoi.data.Parsed, dur: Int) {
@@ -251,6 +260,17 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         nav.day = built.start.toLocalDate()
         if (d.id == 0L || d.occurrenceDay != null) { nav.pop(); nav.say("Enregistré : ${Fmt.dayTitle(built.start.toLocalDate()).lowercase()}", "Voir") { nav.push(Route.EventView(id, built.start)) } }
         else { nav.pop(); nav.say("Modifications enregistrées") }
+    }
+
+    // « Enregistrer » aussi en haut à droite, et confirmation avant de perdre des changements
+    val saveNow = androidx.compose.runtime.rememberUpdatedState { save() }
+    // Formulaire prêt (calendrier par défaut choisi) : c'est l'état « sans changement »
+    androidx.compose.runtime.LaunchedEffect(d, cals != null) { if (cals != null) d.markClean() }
+    androidx.compose.runtime.DisposableEffect(d) {
+        val action = Nav.TopAction("Enregistrer") { saveNow.value() }
+        nav.topAction = action
+        nav.unsaved = { d.isChanged() }
+        onDispose { if (nav.topAction === action) { nav.topAction = null; nav.unsaved = null } }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
@@ -385,6 +405,7 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
                     }
                 }
                 if (d.reminders.isEmpty()) Text("Aucun rappel.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.padding(top = 6.dp))
+                else RemindersBlockedNote()
             }
         }
         item {

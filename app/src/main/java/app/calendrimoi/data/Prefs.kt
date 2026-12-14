@@ -76,6 +76,8 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     var backupWhere by string("backup_where")
     var backupLast by long("backup_last", 0L)
     var backupError by string("backup_error")
+    /** Empreinte du dernier contenu sauvegardé : rien n'est réécrit tant qu'il ne change pas. */
+    var backupHash by string("backup_hash")
 
     /** Réglages repris dans une sauvegarde. */
     private val portable = listOf(

@@ -55,12 +55,22 @@ object BackupCrypto {
     const val ITERATIONS = 210_000
     const val MIN_PASSWORD = 8
 
+    /** Clé du dernier mot de passe (en mémoire seulement) : les sauvegardes suivantes ne refont pas les 210 000 tours. */
+    private class Derived(val id: String, val salt: ByteArray, val key: SecretKey)
+    @Volatile private var derived: Derived? = null
+
     fun encrypt(plain: ByteArray, password: CharArray, iterations: Int = ITERATIONS): ByteArray {
         val rnd = SecureRandom()
-        val salt = ByteArray(16).also(rnd::nextBytes)
+        // Même mot de passe : même sel et même clé ; le vecteur d'initialisation, lui, est toujours nouveau
+        val id = java.security.MessageDigest.getInstance("SHA-256").digest(String(password).toByteArray()).joinToString("") { "%02x".format(it) } + "/$iterations"
+        val d = derived?.takeIf { it.id == id } ?: run {
+            val salt = ByteArray(16).also(rnd::nextBytes)
+            Derived(id, salt, derive(password, salt, iterations)).also { derived = it }
+        }
+        val salt = d.salt
         val iv = ByteArray(12).also(rnd::nextBytes)
         val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, derive(password, salt, iterations), GCMParameterSpec(128, iv))
+        c.init(Cipher.ENCRYPT_MODE, d.key, GCMParameterSpec(128, iv))
         c.updateAAD(MAGIC)
         val ct = c.doFinal(plain)
         return ByteBuffer.allocate(MAGIC.size + 4 + 16 + 12 + ct.size).put(MAGIC).putInt(iterations).put(salt).put(iv).put(ct).array()
@@ -143,39 +153,51 @@ class Backup(
     val hasPassword: Boolean get() = SecretBox.open(prefs.backupSecret) != null
     val active: Boolean get() = hasPassword && prefs.backupAuto
 
-    fun setPassword(pw: String) { prefs.backupSecret = SecretBox.seal(pw) }
+    fun setPassword(pw: String) { prefs.backupSecret = SecretBox.seal(pw); prefs.backupHash = "" }
 
     /** Contenu de la sauvegarde (avant chiffrement). */
-    fun snapshot(): ByteArray {
-        val o = JSONObject()
-            .put("format", FORMAT).put("app", BuildConfig.VERSION_NAME).put("created", System.currentTimeMillis())
-            .put("prefs", prefs.exportJson()).put("defaultCalendar", prefs.defaultCalendar)
-            .put("data", db.toJson())
-            // Pour DomoTech sur l'ordinateur : ses changements déjà appliqués ici
-            .put("ordinateurs", JSONObject(prefs.computersApplied))
-        return BackupCrypto.gzip(o.toString().toByteArray())
+    /** Contenu sauvegardé, sans la date de création (pour savoir s'il a changé). */
+    private fun content(): JSONObject = JSONObject()
+        .put("format", FORMAT).put("app", BuildConfig.VERSION_NAME)
+        .put("prefs", prefs.exportJson()).put("defaultCalendar", prefs.defaultCalendar)
+        .put("data", db.toJson())
+        // Pour DomoTech sur l'ordinateur : ses changements déjà appliqués ici
+        .put("ordinateurs", JSONObject(prefs.computersApplied))
+
+    fun snapshot(): ByteArray = snapshot(content())
+
+    private fun snapshot(content: JSONObject): ByteArray =
+        BackupCrypto.gzip(content.put("created", System.currentTimeMillis()).toString().toByteArray())
+
+    private fun build(content: JSONObject): ByteArray {
+        val pw = SecretBox.open(prefs.backupSecret) ?: throw BackupException("Choisissez d'abord un mot de passe de sauvegarde.")
+        return BackupCrypto.encrypt(snapshot(content), pw.toCharArray())
     }
 
-    private fun build(): ByteArray {
-        val pw = SecretBox.open(prefs.backupSecret) ?: throw BackupException("Choisissez d'abord un mot de passe de sauvegarde.")
-        return BackupCrypto.encrypt(snapshot(), pw.toCharArray())
-    }
+    private fun hash(o: JSONObject): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(o.toString().toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** Après un changement : sauvegarde dans quelques secondes (regroupe les changements rapprochés). */
     fun schedule(delayMs: Long = 3000) {
         if (!active) return
         pending?.cancel()
-        pending = scope.launch { delay(delayMs); runNow() }
+        pending = scope.launch { delay(delayMs); runNow(onlyIfChanged = true) }
     }
 
-    /** Écrit la sauvegarde maintenant. */
-    suspend fun runNow(): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Écrit la sauvegarde maintenant. [onlyIfChanged] (sauvegardes automatiques) : rien n'est réécrit, ni envoyé à
+     * l'ordinateur, si le contenu est le même que la dernière fois.
+     */
+    suspend fun runNow(onlyIfChanged: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
+            val content = content()
+            val h = hash(content)
+            if (onlyIfChanged && h == prefs.backupHash && prefs.backupError.isEmpty() && prefs.backupLast > 0) return@withLock true
             _state.value = _state.value.copy(running = true)
             val ok = try {
-                val bytes = build()
+                val bytes = build(content)
                 val where = write(bytes)
-                prefs.backupLast = System.currentTimeMillis(); prefs.backupWhere = where; prefs.backupError = ""
+                prefs.backupLast = System.currentTimeMillis(); prefs.backupWhere = where; prefs.backupError = ""; prefs.backupHash = h
                 // DomoTech l'envoie tout de suite à l'ordinateur (s'il est installé)
                 PcSync.notifyDomoTech(context)
                 true
@@ -225,10 +247,11 @@ class Backup(
         runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         prefs.backupUri = uri.toString()
         prefs.backupWhere = displayName(uri) ?: FILE_NAME
+        prefs.backupHash = ""
     }
 
     /** Revenir au fichier par défaut (Téléchargements). */
-    fun useDefault() { prefs.backupUri = ""; prefs.backupWhere = "" }
+    fun useDefault() { prefs.backupUri = ""; prefs.backupWhere = ""; prefs.backupHash = "" }
 
     private fun displayName(uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -238,7 +261,7 @@ class Backup(
     suspend fun buildForSharing(): File = withContext(Dispatchers.IO) {
         mutex.withLock {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-            File(dir, FILE_NAME).apply { writeBytes(build()) }
+            File(dir, FILE_NAME).apply { writeBytes(build(content())) }
         }
     }
 

@@ -1,5 +1,8 @@
 package app.calendrimoi.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -151,7 +154,10 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
     val prop = remember(field.text, chosenCal, useHabit, version) { propose(app, field.text, req, chosenCal, now, useHabit) }
     // Autre titre : on repart avec ses habitudes
     LaunchedEffect(prop.habit?.title) { useHabit = true }
-    val suggestions = remember(prop.parsed, version) { app.repo.suggest(prop.parsed, now) }
+    // Propositions de titres : calculées à côté, pour que la frappe ne soit jamais ralentie
+    val suggestions by produceState(emptyList<Habit>(), prop.parsed, version) {
+        value = withContext(Dispatchers.Default) { app.repo.suggest(prop.parsed, now) }
+    }
     val cals = remember(version) { app.repo.calendars().filter { it.canEdit } }
 
     fun setText(t: String) { field = TextFieldValue(t, TextRange(t.length)) }
@@ -313,7 +319,10 @@ private fun Preview(p: Proposal, empty: Boolean) {
             val from = p.parsed.departure.ifBlank { app.prefs.homeAddress }
             if (from.isNotBlank()) TripInfo(from, p.location, if (p.allDay) null else p.start, Travel.Mode.of(p.parsed.travelMode.ifBlank { app.prefs.travelMode }), debounceMs = 900)
         } else if (p.parsed.departure.isNotBlank()) Line(Icons.Default.Place, "Départ : ${departureLabel(p.parsed.departure)} (ajoutez un lieu : « à Nice »)", null)
-        if (p.reminders.isNotEmpty()) Line(Icons.Default.NotificationsNone, p.reminders.joinToString(", ") { Fmt.reminder(it, p.allDay) }, null)
+        if (p.reminders.isNotEmpty()) {
+            Line(Icons.Default.NotificationsNone, p.reminders.joinToString(", ") { Fmt.reminder(it, p.allDay) }, null)
+            RemindersBlockedNote()
+        }
         if (p.fromHabit.isNotEmpty()) Line(Icons.AutoMirrored.Filled.Notes, "Comme d'habitude : " + p.fromHabit.joinToString(" · "), null)
         p.parsed.hints.forEach { h ->
             Spacer(Modifier.height(6.dp))

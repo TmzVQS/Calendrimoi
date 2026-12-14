@@ -1,5 +1,8 @@
 package app.calendrimoi
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import app.calendrimoi.data.PcSync
 import app.calendrimoi.ui.FitLabel
 import android.content.Intent
@@ -173,7 +176,14 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
     }
 
     val top = nav.stack.lastOrNull()
-    BackHandler(enabled = top != null) { nav.pop() }
+    BackHandler(enabled = top != null) { nav.back() }
+    if (nav.askLeave) AlertDialog(
+        onDismissRequest = { nav.askLeave = false },
+        title = { Text("Abandonner les modifications ?") },
+        text = { Text("Ce que vous avez changé ne sera pas enregistré.") },
+        confirmButton = { TextButton({ nav.leaveWithoutSaving() }) { Text("Abandonner", color = c.bad) } },
+        dismissButton = { TextButton({ nav.askLeave = false }) { Text("Continuer") } },
+    )
     BackHandler(enabled = top == null && (nav.tab != Tab.MONTH || nav.showYear)) { if (nav.showYear) nav.showYear = false else nav.tab = Tab.MONTH }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(nav.toast) {
@@ -190,7 +200,8 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
             if (top != null) {
                 TopAppBar(
                     title = { Text(top.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
-                    navigationIcon = { IconButton(onClick = { nav.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                    navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                    actions = { nav.topAction?.let { a -> TextButton(a.run) { Text(a.label, color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium) } } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background, titleContentColor = c.text, navigationIconContentColor = c.text),
                 )
             }

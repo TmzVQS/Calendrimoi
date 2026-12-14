@@ -135,6 +135,13 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
         return base.copy(until = until).format()
     }
 
+    private var snapshot: Event? = null
+    /** Le formulaire tel qu'il s'ouvre : sert à savoir s'il a été modifié (une seule fois par brouillon). */
+    fun markClean() { if (snapshot == null) snapshot = comparable(build()) }
+    /** Quelque chose a changé depuis l'ouverture (pour demander avant de tout perdre). */
+    fun isChanged(): Boolean = snapshot?.let { it != comparable(build()) } ?: false
+    private fun comparable(e: Event) = e.copy(uid = "", updated = 0)
+
     fun build(): Event {
         val base = original ?: Event(calendarId = calendarId, title = "", start = start, end = end)
         return base.copy(

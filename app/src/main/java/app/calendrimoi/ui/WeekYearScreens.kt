@@ -1,5 +1,10 @@
 package app.calendrimoi.ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -266,29 +271,42 @@ private fun YearGrid(year: Int, today: LocalDate, padding: PaddingValues, onMont
                 Text(Fmt.month(ym.atDay(1)).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall,
                     color = if (isCurrent) c.accent else c.text, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                val start = ym.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                val weeks = ((ChronoUnit.DAYS.between(start, ym.atEndOfMonth()) / 7) + 1).toInt()
-                for (w in 0 until weeks) Row(Modifier.fillMaxWidth()) {
-                    for (i in 0 until 7) {
-                        val d = start.plusDays((w * 7 + i).toLong())
-                        Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                            if (d.month == ym.month) {
-                                val n = busy?.get(d) ?: 0
-                                val isToday = d == today
-                                Box(Modifier.size(15.dp).clip(CircleShape).background(when {
-                                    isToday -> c.accent
-                                    n >= 3 -> c.accent.copy(alpha = 0.45f)
-                                    n > 0 -> c.accent.copy(alpha = 0.22f)
-                                    else -> Color.Transparent
-                                }), contentAlignment = Alignment.Center) {
-                                    Text(d.dayOfMonth.toString(), fontSize = 8.sp, lineHeight = 9.sp,
-                                        color = when { isToday -> c.onAccent; holidays?.contains(d) == true -> c.bad; i >= 5 -> c.textSecondary; else -> c.text })
-                                }
-                            }
-                        }
-                    }
-                }
+                MiniMonth(ym, today, busy, holidays)
             }
+        }
+    }
+}
+
+/**
+ * Un mois de la vue Année, dessiné d'un bloc (au lieu d'une quarantaine de cases chacune avec son texte) :
+ * 36 mois à l'écran restent légers à afficher et à faire défiler.
+ */
+@Composable
+private fun MiniMonth(ym: YearMonth, today: LocalDate, busy: Map<LocalDate, Int>?, holidays: Set<LocalDate>?) {
+    val c = Palette.colors
+    val measurer = rememberTextMeasurer(cacheSize = 64)
+    val style = TextStyle(fontSize = 8.sp, lineHeight = 9.sp)
+    val start = ym.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val weeks = ((ChronoUnit.DAYS.between(start, ym.atEndOfMonth()) / 7) + 1).toInt()
+    Canvas(Modifier.fillMaxWidth().aspectRatio(7f / weeks)) {
+        val cell = size.width / 7f
+        val r = minOf(cell, 15.dp.toPx()) / 2f
+        for (w in 0 until weeks) for (i in 0 until 7) {
+            val d = start.plusDays((w * 7 + i).toLong())
+            if (d.month != ym.month) continue
+            val center = Offset(cell * i + cell / 2f, cell * w + cell / 2f)
+            val n = busy?.get(d) ?: 0
+            val isToday = d == today
+            val bg = when {
+                isToday -> c.accent
+                n >= 3 -> c.accent.copy(alpha = 0.45f)
+                n > 0 -> c.accent.copy(alpha = 0.22f)
+                else -> Color.Transparent
+            }
+            if (bg != Color.Transparent) drawCircle(bg, r, center)
+            val color = when { isToday -> c.onAccent; holidays?.contains(d) == true -> c.bad; i >= 5 -> c.textSecondary; else -> c.text }
+            val t = measurer.measure(d.dayOfMonth.toString(), style)
+            drawText(t, color, Offset(center.x - t.size.width / 2f, center.y - t.size.height / 2f))
         }
     }
 }

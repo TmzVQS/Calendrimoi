@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,6 +60,8 @@ class CalendrimoiApp : Application() {
             runCatching { Leave.refresh(this@CalendrimoiApp) }
         }
         scope.launch { if (prefs.autoCheckUpdates) updater.check() }
+        // Habitudes (suggestions de la saisie rapide) préparées à l'avance : la frappe reste fluide
+        scope.launch { repo.version.collectLatest { delay(300); runCatching { repo.habits() } } }
     }
 
     /** Après un changement : rappels, widgets, sauvegarde, envoi vers l'agenda du téléphone (regroupés). */

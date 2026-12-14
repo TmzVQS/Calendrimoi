@@ -62,6 +62,17 @@ class Nav {
     /** Message bref en bas de l'écran, avec une action facultative. */
     var toast by mutableStateOf<Toast?>(null)
 
+    /** Bouton d'action en haut à droite de l'écran ouvert (« Enregistrer »). */
+    class TopAction(val label: String, val run: () -> Unit)
+    var topAction by mutableStateOf<TopAction?>(null)
+    /** Écran qui a des changements non enregistrés : on demande avant de le quitter. */
+    var unsaved: (() -> Boolean)? = null
+    var askLeave by mutableStateOf(false)
+
+    /** Retour demandé par la personne (flèche, geste) : confirmation si des changements seraient perdus. */
+    fun back() { if (unsaved?.invoke() == true) askLeave = true else pop() }
+    fun leaveWithoutSaving() { askLeave = false; unsaved = null; pop() }
+
     fun push(r: Route) { stack += r }
     fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false
     fun replace(r: Route) { if (stack.isNotEmpty()) stack[stack.lastIndex] = r else stack += r }

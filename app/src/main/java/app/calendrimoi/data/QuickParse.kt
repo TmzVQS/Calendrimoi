@@ -72,6 +72,10 @@ object QuickParse {
     private const val NAME = "\\p{Lu}[\\p{L}'’-]*(?:\\s+(?:(?:de|du|des|la|le|les|sur|en|et)\\s+)?(?:d'|d’|l'|l’)?\\p{Lu}[\\p{L}'’-]*|\\s+(?:d'|d’|l'|l’)\\p{Lu}[\\p{L}'’-]*)*"
     private const val START = "(?<![\\p{L}\\d])"
 
+    /** Expressions compilées une seule fois (l'analyse tourne à chaque lettre tapée). */
+    private val compiled = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+    private fun re(p: String): Regex = compiled.getOrPut(p) { Regex(p) }
+
     private val months = listOf(
         listOf("janvier", "janv", "jan"), listOf("fevrier", "fevr", "fev"), listOf("mars"), listOf("avril", "avr"), listOf("mai"), listOf("juin"),
         listOf("juillet", "juil"), listOf("aout"), listOf("septembre", "sept", "sep"), listOf("octobre", "oct"), listOf("novembre", "nov"), listOf("decembre", "dec"),
@@ -138,7 +142,6 @@ object QuickParse {
         var partOfDay: LocalTime? = null
         var dateIsGuess = false
 
-        fun re(p: String) = Regex(p)
 
         // ---- Lieu : « @ Cabinet Dupont » (jusqu'à la fin ou une virgule)
         ctx.find(re("@\\s*([^,@]+)")) { m -> location = text.substring(m.groups[1]!!.range).trim(); location.isNotEmpty() }
@@ -153,7 +156,7 @@ object QuickParse {
         }
 
         // ---- Répétitions
-        fun weeklyFrom(m: String): List<DayOfWeek> = Regex(WD).findAll(m).map { weekdayOf(it.value) }.distinct().toList()
+        fun weeklyFrom(m: String): List<DayOfWeek> = re(WD).findAll(m).map { weekdayOf(it.value) }.distinct().toList()
         // « tous les lundis (et jeudis) », « chaque lundi », « le lundi de chaque semaine »
         ctx.find(re("$START(?:tous les|chaque)\\s+$WD(?:s)?(?:\\s*(?:,|et)\\s*$WD(?:s)?)*(?:\\s+matins?|\\s+soirs?)?$END")) { m ->
             val days = weeklyFrom(m.value)
@@ -340,7 +343,7 @@ object QuickParse {
             // Jours de la semaine : « lundi », « le lundi », « ce lundi », « lundi prochain », « lundi en huit »
             ctx.find(re("$START${PRE}$WD(?:\\s+(prochain|suivant|qui vient|d'apres|en huit|de la semaine prochaine))?(?:\\s+(matin|midi|apres[- ]midi|aprem|soir))?$END")) { m ->
                 val wd = weekdayOf(m.groupValues[1])
-                val thisWord = Regex("\\b(ce|cet|cette)\\s+$").containsMatchIn(ctx.folded.substring(0, m.groups[1]!!.range.first))
+                val thisWord = re("\\b(ce|cet|cette)\\s+$").containsMatchIn(ctx.folded.substring(0, m.groups[1]!!.range.first))
                 var d = nextWeekday(today, wd, allowToday = thisWord)
                 when (m.groups[2]?.value) {
                     "d'apres", "en huit" -> d = d.plusWeeks(1)
@@ -377,7 +380,7 @@ object QuickParse {
         // ---- Moments de la journée : « ce soir », « demain matin », « le matin »
         if (time == null) {
             ctx.find(re("$START(?:ce|cet|cette|le|l'|en|dans l')?\\s*(matin|matinee|midi|apres[- ]midi|aprem|soir|soiree|nuit)$END")) { m ->
-                val thisOne = Regex("^(ce|cet|cette)\\b").containsMatchIn(m.value.trim())
+                val thisOne = re("^(ce|cet|cette)\\b").containsMatchIn(m.value.trim())
                 if (thisOne && date == null) date = today
                 partOfDay = partTime(m.groupValues[1])
                 true
@@ -386,7 +389,7 @@ object QuickParse {
         } else {
             // Heure déjà donnée : « ce soir 20h45 », « ce soir à 8h » (= 20 h), « demain matin 9h »
             ctx.find(re("$START(?:ce|cet|cette)?\\s*(matin|apres[- ]midi|aprem|soir|nuit)$END")) { m ->
-                if (date == null && Regex("^(ce|cet|cette)\\b").containsMatchIn(m.value.trim())) date = today
+                if (date == null && re("^(ce|cet|cette)\\b").containsMatchIn(m.value.trim())) date = today
                 val t = time!!
                 if (m.groupValues[1] != "matin" && m.groupValues[1] != "nuit" && t.hour in 1..11) time = t.plusHours(12)
                 true
@@ -422,14 +425,14 @@ object QuickParse {
         ctx.find(re("$START(?:depuis|au depart de|depart de|en partant de)\\s+(ma position|ici|chez moi|la maison|mon domicile)$END")) { m ->
             departure = if (m.groupValues[1] in setOf("ma position", "ici")) "Ma position" else ""
             true
-        } || findRaw(Regex("(?<![\\p{L}\\d])$fromWords\\s*($NAME)")) { m -> departure = m.groupValues[1].trim(); true } ||
-            findRaw(Regex("(?<![\\p{L}\\d])$fromWords\\s*([^,;\\u0001]+)")) { m ->
+        } || findRaw(re("(?<![\\p{L}\\d])$fromWords\\s*($NAME)")) { m -> departure = m.groupValues[1].trim(); true } ||
+            findRaw(re("(?<![\\p{L}\\d])$fromWords\\s*([^,;\\u0001]+)")) { m ->
                 departure = m.groupValues[1].trim().trimEnd('.', ' ')
                 departure.isNotEmpty()
             }
 
         // ---- Lieu sans « @ » : « à Nice », « au Cabinet Martin » (un nom avec une majuscule)
-        if (location.isEmpty()) findRaw(Regex("(?<![\\p{L}\\d])(?:à|a|au|aux|À|A|Au)\\s+($NAME)")) { m ->
+        if (location.isEmpty()) findRaw(re("(?<![\\p{L}\\d])(?:à|a|au|aux|À|A|Au)\\s+($NAME)")) { m ->
             location = m.groupValues[1].trim(); true
         }
 
@@ -505,7 +508,7 @@ object QuickParse {
         val sb = StringBuilder()
         for (i in text.indices) sb.append(if (used[i]) ' ' else text[i])
         // Petits mots orphelins là où l'on a retiré une date (« Dîner , avec Paul » → « Dîner avec Paul »)
-        var words = sb.toString().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        var words = sb.toString().split(re("\\s+")).filter { it.isNotEmpty() }
         fun isDangling(w: String) = fold(w) in dangling.map(::fold)
         var changed = true
         while (changed && words.isNotEmpty()) {

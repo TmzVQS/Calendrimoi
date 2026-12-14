@@ -23,7 +23,12 @@ data class Habit(
     /** Heure la plus fréquente (null si toujours en journée entière). */
     val usualTime: LocalTime?,
     val weekdays: Map<DayOfWeek, Int>,
+    /** Titre simplifié (sans accents ni majuscules), calculé une fois pour les recherches. */
+    val key: String = fold(title),
 ) {
+    /** Mots du titre simplifié (« cours de piano » → cours, de, piano). */
+    val words: List<String> by lazy { key.split(' ', '-', '\'') }
+
     /** Jour habituel, seulement s'il revient nettement (au moins 3 fois, et 6 fois sur 10). */
     val usualWeekday: DayOfWeek?
         get() {
@@ -65,23 +70,34 @@ class Repo(private val db: Db, private val prefs: Prefs, private val onChanged: 
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version.asStateFlow()
 
-    @Volatile private var cache: Pair<List<Cal>, List<Event>>? = null
+    // Deux caches : les calendriers (quelques lignes, lus partout dans l'interface) et les évènements
+    // (lus en arrière-plan pour les vues) ; ainsi l'interface ne recharge jamais toute la base.
+    @Volatile private var calCache: List<Cal>? = null
+    @Volatile private var eventCache: List<Event>? = null
 
-    private fun data(): Pair<List<Cal>, List<Event>> = cache ?: synchronized(this) {
-        cache ?: (db.calendars() to db.events()).also { cache = it }
-    }
+    private fun data(): Pair<List<Cal>, List<Event>> = calendars() to events()
 
     /** À appeler après toute écriture directe dans la base (synchronisation, restauration…). */
     fun changed(calendarIds: Set<Long> = emptySet(), notify: Boolean = true) {
-        cache = null
+        generation++
+        calCache = null
+        eventCache = null
         _version.value = _version.value + 1
         if (notify) onChanged(calendarIds)
     }
 
-    fun calendars(): List<Cal> = data().first
+    // Une lecture commencée avant une modification ne doit pas remettre d'anciennes données en cache
+    @Volatile private var generation = 0L
+    private val eventLock = Any()
+
+    fun calendars(): List<Cal> = calCache ?: synchronized(this) {
+        calCache ?: run { val g = generation; db.calendars().also { if (g == generation) calCache = it } }
+    }
     fun calendar(id: Long): Cal? = calendars().firstOrNull { it.id == id }
-    fun event(id: Long): Event? = data().second.firstOrNull { it.id == id }
-    fun events(): List<Event> = data().second
+    fun event(id: Long): Event? = events().firstOrNull { it.id == id }
+    fun events(): List<Event> = eventCache ?: synchronized(eventLock) {
+        eventCache ?: run { val g = generation; db.events().also { if (g == generation) eventCache = it } }
+    }
 
     /** Calendrier pour un nouvel évènement : celui choisi, sinon le premier modifiable. */
     fun defaultCalendar(): Cal? {
@@ -153,15 +169,20 @@ class Repo(private val db: Db, private val prefs: Prefs, private val onChanged: 
 
     // ---------- Habitudes et suggestions ----------
 
-    @Volatile private var habitsCache: Pair<Long, List<Habit>>? = null
+    private class Habits(val version: Long, val list: List<Habit>, val byKey: Map<String, Habit>)
+    @Volatile private var habitsCache: Habits? = null
 
-    fun habits(): List<Habit> {
-        habitsCache?.let { if (it.first == version.value) return it.second }
+    fun habits(): List<Habit> = habitIndex().list
+
+    /** Habitudes de la version actuelle (calculées une fois, puis gardées ; préparées en arrière-plan par l'appli). */
+    private fun habitIndex(): Habits {
+        val v = version.value
+        habitsCache?.let { if (it.version == v) return it }
         val now = LocalDateTime.now()
         val editable = calendars().filter { it.kind != CalKind.SUBSCRIPTION }.map { it.id }.toSet()
         val list = events().filter { it.calendarId in editable && it.title.isNotBlank() }
             .groupBy { fold(it.title.trim()) }
-            .map { (_, l) ->
+            .map { (key, l) ->
                 val sorted = l.sortedByDescending { it.start }
                 val lastPast = sorted.firstOrNull { it.start <= now } ?: sorted.first()
                 val timed = l.filter { !it.allDay }
@@ -176,16 +197,16 @@ class Repo(private val db: Db, private val prefs: Prefs, private val onChanged: 
                     reminders = lastPast.reminders,
                     usualTime = timed.map { it.start.toLocalTime() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key,
                     weekdays = l.groupingBy { it.start.dayOfWeek }.eachCount(),
+                    key = key,
                 )
             }
-        habitsCache = version.value to list
-        return list
+        return Habits(v, list, list.associateBy { it.key }).also { habitsCache = it }
     }
 
     fun habitFor(title: String): Habit? {
         val f = fold(title.trim())
         if (f.isEmpty()) return null
-        return habits().firstOrNull { fold(it.title) == f }
+        return habitIndex().byKey[f]
     }
 
     /**
@@ -207,9 +228,9 @@ class Repo(private val db: Db, private val prefs: Prefs, private val onChanged: 
             }.sortedByDescending { it.second }.take(limit).map { it.first }
         }
         return all.filter { h ->
-            val t = fold(h.title)
-            t != typed && (t.startsWith(typed) || t.split(' ', '-', '\'').any { it.startsWith(typed) })
-        }.sortedByDescending { it.count.coerceAtMost(12) * 0.5 + recency(it) + if (fold(it.title).startsWith(typed)) 3 else 0 }.take(limit)
+            val t = h.key
+            t != typed && (t.startsWith(typed) || h.words.any { it.startsWith(typed) })
+        }.sortedByDescending { it.count.coerceAtMost(12) * 0.5 + recency(it) + if (it.key.startsWith(typed)) 3 else 0 }.take(limit)
     }
 
     // ---------- Modifications ----------

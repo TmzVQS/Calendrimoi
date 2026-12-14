@@ -97,7 +97,7 @@ fun rememberIcsImport(): () -> Unit {
         scope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { app.transfer.readFile(uri) }
-                fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.').orEmpty()
+                fileName = withContext(Dispatchers.IO) { fileTitle(app, uri) }
                 if (r.events.isEmpty()) nav.say("Aucun évènement dans ce fichier.") else result = r
             } catch (t: Throwable) { nav.say(t.message ?: "Impossible de lire ce fichier.") }
         }
@@ -112,13 +112,23 @@ fun ImportUri(uri: Uri, onDone: () -> Unit) {
     val app = LocalApp.current
     val nav = LocalNav.current
     var result by remember(uri) { mutableStateOf<Ics.Result?>(null) }
+    var fileName by remember(uri) { mutableStateOf("") }
     androidx.compose.runtime.LaunchedEffect(uri) {
         try {
             val r = withContext(Dispatchers.IO) { app.transfer.readFile(uri) }
+            fileName = withContext(Dispatchers.IO) { fileTitle(app, uri) }
             if (r.events.isEmpty()) { nav.say("Aucun évènement dans ce fichier."); onDone() } else result = r
         } catch (t: Throwable) { nav.say(t.message ?: "Impossible de lire ce fichier."); onDone() }
     }
-    result?.let { r -> ImportDialog(r, uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.').orEmpty()) { result = null; onDone() } }
+    result?.let { r -> ImportDialog(r, fileName) { result = null; onDone() } }
+}
+
+/** Nom lisible d'un fichier choisi (« Travail » pour « Travail.ics »), pas l'identifiant interne du sélecteur. */
+private fun fileTitle(context: android.content.Context, uri: Uri): String {
+    val shown = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { ':' !in it }
+    return shown.orEmpty().substringBeforeLast('.').replace('_', ' ').trim()
 }
 
 @Composable
@@ -274,7 +284,7 @@ fun CalendarEditScreen(id: Long, padding: PaddingValues) {
     var isDefault by remember { mutableStateOf(existing != null && app.repo.defaultCalendar()?.id == id) }
     var askDelete by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    val count = remember(id) { app.repo.events().count { it.calendarId == id } }
+    val count = load(id) { repo.events().count { it.calendarId == id } }.value ?: 0
 
     fun save() {
         if (name.isBlank()) { nav.say("Donnez un nom au calendrier."); return }

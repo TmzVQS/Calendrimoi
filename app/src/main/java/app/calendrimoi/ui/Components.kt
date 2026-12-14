@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -360,4 +361,32 @@ fun FitLabel(text: String, style: androidx.compose.ui.text.TextStyle, color: and
         style = style.copy(color = color, textAlign = textAlign ?: style.textAlign),
         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp),
             maxFontSize = style.fontSize, stepSize = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp)))
+}
+
+/** Les rappels ne peuvent pas arriver (notifications refusées ou rappels coupés) : on le dit là où on les règle. */
+@androidx.compose.runtime.Composable
+fun RemindersBlockedNote() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val app = LocalApp.current
+    val c = Palette.colors
+    var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Revenu des réglages du téléphone : on regarde à nouveau
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val blocked = androidx.compose.runtime.remember(tick) { !androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled() }
+    val off = !app.prefs.remindersOn
+    if (!blocked && !off) return
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.warn.copy(alpha = 0.14f)).padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Warning, null, tint = c.warn, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(if (off) "Les rappels sont coupés dans Réglages : vous ne serez pas prévenu."
+            else "Les notifications de Calendrimoi sont bloquées : ce rappel n'arrivera pas.",
+            style = MaterialTheme.typography.bodySmall, color = c.text, modifier = Modifier.weight(1f))
+        if (!off) androidx.compose.material3.TextButton({
+            val i = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+            runCatching { ctx.startActivity(i) }
+        }) { Text("Autoriser", color = c.accent) }
+    }
 }
