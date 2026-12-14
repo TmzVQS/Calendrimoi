@@ -27,7 +27,7 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
                 location TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', all_day INTEGER NOT NULL DEFAULT 0,
                 start TEXT NOT NULL, end TEXT NOT NULL, rrule TEXT NOT NULL DEFAULT '', exdates TEXT NOT NULL DEFAULT '',
                 reminders TEXT NOT NULL DEFAULT '', external_id INTEGER, dirty INTEGER NOT NULL DEFAULT 0,
-                updated INTEGER NOT NULL DEFAULT 0, color INTEGER, departure TEXT NOT NULL DEFAULT '')"""
+                updated INTEGER NOT NULL DEFAULT 0, color INTEGER, departure TEXT NOT NULL DEFAULT '', travel_mode TEXT NOT NULL DEFAULT '')"""
         )
         db.execSQL("CREATE INDEX events_cal ON events(calendar_id)")
         db.execSQL("CREATE INDEX events_uid ON events(calendar_id, uid)")
@@ -37,6 +37,8 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // 2 : lieu de départ (temps de trajet)
         if (oldVersion < 2) db.execSQL("ALTER TABLE events ADD COLUMN departure TEXT NOT NULL DEFAULT ''")
+        // 3 : à pied, à vélo, en voiture
+        if (oldVersion < 3) db.execSQL("ALTER TABLE events ADD COLUMN travel_mode TEXT NOT NULL DEFAULT ''")
     }
 
     // ---------- Calendriers ----------
@@ -122,6 +124,7 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
             if (e.externalId != null) put("externalId", e.externalId)
             put("dirty", e.dirty); put("updated", e.updated); if (e.color != null) put("color", e.color)
             if (e.departure.isNotBlank()) put("departure", e.departure)
+            if (e.travelMode.isNotBlank()) put("travelMode", e.travelMode)
         })
         return JSONObject().put("calendars", cals).put("events", evs)
     }
@@ -159,7 +162,7 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
                     reminders = (0 until (rem?.length() ?: 0)).map { rem!!.getInt(it) },
                     externalId = if (e.has("externalId")) e.getLong("externalId") else null,
                     dirty = e.optBoolean("dirty"), updated = e.optLong("updated"), color = if (e.has("color")) e.getInt("color") else null,
-                    departure = e.optString("departure"),
+                    departure = e.optString("departure"), travelMode = e.optString("travelMode"),
                 )))
                 n++
             }
@@ -176,7 +179,7 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
         if (e.externalId != null) put("external_id", e.externalId) else putNull("external_id")
         put("dirty", e.dirty.int); put("updated", e.updated)
         if (e.color != null) put("color", e.color) else putNull("color")
-        put("departure", e.departure)
+        put("departure", e.departure); put("travel_mode", e.travelMode)
     }
 
     private fun Cursor.cal() = Cal(
@@ -193,7 +196,7 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
         externalId = getColumnIndexOrThrow("external_id").let { if (isNull(it)) null else getLong(it) },
         dirty = int("dirty") == 1, updated = long("updated"),
         color = getColumnIndexOrThrow("color").let { if (isNull(it)) null else getInt(it) },
-        departure = str("departure"),
+        departure = str("departure"), travelMode = str("travel_mode"),
     )
 
     private fun Cursor.str(n: String) = getString(getColumnIndexOrThrow(n)) ?: ""
@@ -206,5 +209,5 @@ class Db(context: Context, name: String? = "calendrimoi.db") : SQLiteOpenHelper(
         try { block(); setTransactionSuccessful() } finally { endTransaction() }
     }
 
-    companion object { const val VERSION = 2 }
+    companion object { const val VERSION = 3 }
 }

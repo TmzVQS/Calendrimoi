@@ -72,6 +72,7 @@ import app.calendrimoi.data.Habit
 import app.calendrimoi.data.Parsed
 import app.calendrimoi.data.QuickParse
 import app.calendrimoi.data.withHabit
+import app.calendrimoi.net.Travel
 import java.time.LocalDateTime
 
 /** Souligne dans le champ ce qui a été compris (date, heure, répétition…). */
@@ -126,7 +127,7 @@ fun propose(
     val allDay = p.time == null
     val reminders = p.reminderMin?.let { listOf(it) }
         ?: habit?.reminders?.takeIf { habit.allDay == allDay }
-        ?: if (allDay) listOfNotNull(app.prefs.defaultReminderAllDay.takeIf { it > -100000 }) else listOfNotNull(app.prefs.defaultReminder.takeIf { it >= 0 })
+        ?: if (allDay) listOfNotNull(app.prefs.defaultReminderAllDay.takeIf { it > -100000 }) else app.prefs.defaultReminders
     return Proposal(p, p.title, cal, start, end, allDay, reminders, location, habit, from, predicted)
 }
 
@@ -156,7 +157,7 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
         if (prop.title.isBlank()) return
         val cal = prop.cal ?: app.repo.ensureLocalCalendar()
         val e = Event(
-            calendarId = cal.id, title = prop.title, location = prop.location, allDay = prop.allDay,
+            calendarId = cal.id, title = prop.title, location = prop.location, departure = prop.parsed.departure, travelMode = prop.parsed.travelMode, allDay = prop.allDay,
             start = prop.start, end = prop.end, rrule = prop.parsed.rrule?.format().orEmpty(), reminders = prop.reminders,
         )
         val id = app.repo.save(e)
@@ -169,7 +170,8 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
 
     fun more() {
         val cal = prop.cal ?: app.repo.ensureLocalCalendar()
-        val e = Event(calendarId = cal.id, title = prop.title, location = prop.location, allDay = prop.allDay, start = prop.start, end = prop.end, reminders = prop.reminders)
+        val e = Event(calendarId = cal.id, title = prop.title, location = prop.location, departure = prop.parsed.departure, travelMode = prop.parsed.travelMode,
+            allDay = prop.allDay, start = prop.start, end = prop.end, reminders = prop.reminders)
         val d = EventDraft.fromEvent(e, prop.parsed.rrule?.format().orEmpty(), cal.id)
         onDismiss()
         nav.push(Route.EventEdit(d))
@@ -184,7 +186,7 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
             OutlinedTextField(
                 value = field, onValueChange = { field = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text("Ex. : Dentiste mardi à 9h30", color = c.textSecondary) },
+                placeholder = { Text("Ex. : Dentiste mardi à 9h30 à Nice depuis Hyères", color = c.textSecondary) },
                 visualTransformation = Highlight(prop.parsed.spans, c.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
@@ -285,6 +287,7 @@ private fun Preview(p: Proposal, empty: Boolean) {
                 "Anniversaire de Léa 14 juillet",
                 "Sport tous les mardis de 18h à 19h",
                 "Appeler maman demain soir",
+                "Mariage samedi 15h à Aix depuis Toulon",
                 "Vacances du 3 au 10 août",
             ).forEach { Text("« $it »", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) }
             return@MvCard
@@ -300,7 +303,13 @@ private fun Preview(p: Proposal, empty: Boolean) {
         Spacer(Modifier.height(10.dp))
         Line(Icons.Default.Schedule, Fmt.full(p.allDay, p.start, p.end), Fmt.relative(p.start, p.end, p.allDay))
         p.parsed.rrule?.let { Line(Icons.Default.Repeat, it.describe(p.start.toLocalDate()), null) }
-        if (p.location.isNotBlank()) Line(Icons.Default.Place, p.location, null)
+        if (p.location.isNotBlank()) {
+            Line(Icons.Default.Place, p.location, null)
+            // Temps de trajet : départ écrit (« depuis Hyères »), sinon départ habituel
+            val app = LocalApp.current
+            val from = p.parsed.departure.ifBlank { app.prefs.homeAddress }
+            if (from.isNotBlank()) TripInfo(from, p.location, if (p.allDay) null else p.start, Travel.Mode.of(p.parsed.travelMode.ifBlank { app.prefs.travelMode }), debounceMs = 900)
+        } else if (p.parsed.departure.isNotBlank()) Line(Icons.Default.Place, "Départ : ${departureLabel(p.parsed.departure)} (ajoutez un lieu : « à Nice »)", null)
         if (p.reminders.isNotEmpty()) Line(Icons.Default.NotificationsNone, p.reminders.joinToString(", ") { Fmt.reminder(it, p.allDay) }, null)
         if (p.fromHabit.isNotEmpty()) Line(Icons.AutoMirrored.Filled.Notes, "Comme d'habitude : " + p.fromHabit.joinToString(" · "), null)
         p.parsed.hints.forEach { h ->

@@ -28,6 +28,7 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
     var title by mutableStateOf(original?.title.orEmpty())
     var location by mutableStateOf(original?.location.orEmpty())
     var departure by mutableStateOf(original?.departure.orEmpty())
+    var travelMode by mutableStateOf(original?.travelMode.orEmpty())
     var notes by mutableStateOf(original?.notes.orEmpty())
     var allDay by mutableStateOf(original?.allDay ?: false)
     var calendarId by mutableStateOf(original?.calendarId ?: 0L)
@@ -43,6 +44,8 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
     /** Mensuel : « le 4e mardi » plutôt que « le 22 ». */
     var monthlyByWeekday by mutableStateOf(false)
     var until by mutableStateOf<LocalDate?>(null)
+    /** Dates ou heures changées à la main (alors on ne les remplace plus par ce qui est écrit dans le titre). */
+    var whenEdited = false
     /** Règle d'origine qu'on ne sait pas montrer telle quelle (gardée si l'on ne touche pas à la répétition). */
     private var customRule: String = ""
 
@@ -76,6 +79,28 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
         }
         weekdays.clear(); weekdays.addAll(days.ifEmpty { listOf(start.dayOfWeek) })
         if (repeat == Repeat.CUSTOM) customRule = raw
+    }
+
+    /**
+     * Reprend ce qui est écrit dans le titre (« Dentiste mardi 9h30 à Nice depuis Hyères ») :
+     * date, heure, répétition, lieu, départ, rappel. [reminders] : rappels par défaut si l'on passe en journée entière ou non.
+     */
+    fun applyParsed(p: app.calendrimoi.data.Parsed, defaultMin: Int, reminders: (allDay: Boolean) -> List<Int>) {
+        title = p.title
+        if (p.date != null || p.time != null || p.rrule != null) {
+            val (s, e) = p.range(LocalDateTime.now(), defaultMin)
+            val wasAllDay = allDay
+            allDay = p.time == null
+            startDate = s.toLocalDate(); startTime = s.toLocalTime()
+            if (allDay) endDate = e.toLocalDate().minusDays(1).coerceAtLeast(startDate) else { endDate = e.toLocalDate(); endTime = e.toLocalTime() }
+            if (wasAllDay != allDay) { this.reminders.clear(); this.reminders.addAll(reminders(allDay)) }
+            weekdays.clear(); weekdays.add(startDate.dayOfWeek)
+        }
+        p.rrule?.let { setRule(it, startDate, it.format()) }
+        p.reminderMin?.let { if (it !in this.reminders) this.reminders += it }
+        if (p.location.isNotBlank()) location = p.location
+        if (p.departure.isNotBlank()) departure = p.departure
+        if (p.travelMode.isNotBlank()) travelMode = p.travelMode
     }
 
     val start: LocalDateTime get() = if (allDay) startDate.atStartOfDay() else startDate.atTime(startTime)
@@ -113,7 +138,7 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
     fun build(): Event {
         val base = original ?: Event(calendarId = calendarId, title = "", start = start, end = end)
         return base.copy(
-            calendarId = calendarId, title = title.trim(), location = location.trim(), departure = departure.trim(), notes = notes.trim(), allDay = allDay,
+            calendarId = calendarId, title = title.trim(), location = location.trim(), departure = departure.trim(), travelMode = travelMode, notes = notes.trim(), allDay = allDay,
             start = start, end = end, rrule = if (occurrenceDay != null) "" else rule(),
             exdates = if (occurrenceDay != null) emptySet() else base.exdates.filter { it >= start.toLocalDate() }.toSet(),
             reminders = reminders.distinct().sorted(), color = color,
@@ -136,7 +161,7 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
 
         fun fromEvent(e: Event, rrule: String, calendarId: Long): EventDraft = EventDraft(null).apply {
             this.calendarId = calendarId
-            title = e.title; location = e.location; departure = e.departure; notes = e.notes; allDay = e.allDay
+            title = e.title; location = e.location; departure = e.departure; travelMode = e.travelMode; notes = e.notes; allDay = e.allDay
             startDate = e.start.toLocalDate(); startTime = e.start.toLocalTime()
             if (e.allDay) { endDate = e.end.toLocalDate().minusDays(1).coerceAtLeast(startDate); endTime = startTime.plusHours(1) }
             else { endDate = e.end.toLocalDate(); endTime = e.end.toLocalTime() }

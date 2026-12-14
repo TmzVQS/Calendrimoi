@@ -29,6 +29,10 @@ data class Parsed(
     val spans: List<IntRange> = emptyList(),
     /** Le texte sans le titre (seulement ce qui a été compris), pour remplacer le titre par une suggestion. */
     val rest: String = "",
+    /** Départ pour le temps de trajet (« depuis Hyères ») ; « Ma position » pour la position du téléphone. */
+    val departure: String = "",
+    /** « car », « bike », « foot » (« en voiture », « à vélo », « à pied »). */
+    val travelMode: String = "",
 ) {
     val hasWhen: Boolean get() = date != null || time != null || rrule != null
     val allDay: Boolean get() = time == null
@@ -61,9 +65,11 @@ object QuickParse {
     /** Petits mots devant une date ou une heure (« le », « pour le », « à », « vers »…), retirés avec elle. */
     private const val PRE = "(?:(?:pour|prevue?|prevus|ce|cet|cette|le|la|l'|a|au|vers|des|en|des le|jusqu'au|avant le)\\s+)*"
     private const val NUM_WORDS = "(\\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)"
-    /** Heure : « 9h », « 9h30 », « 9 h 30 », « 09:30 », « 14h00 ». */
-    private const val T = "(\\d{1,2})\\s?(?:h|:)\\s?(\\d{2})?"
+    /** Heure : « 9h », « 9h30 », « 9 h 30 », « 09:30 », « 14h00 », « 15 heures », « 9 heures 30 ». */
+    private const val T = "(\\d{1,2})\\s?(?:heures?|h|:)\\s?(\\d{2})?"
     private const val END = "(?![\\p{L}\\d])"
+    /** Nom propre : « Nice », « Aix-en-Provence », « La Seyne-sur-Mer », « Gare de Nice-Ville », « Saint-Jean d'Angély ». */
+    private const val NAME = "\\p{Lu}[\\p{L}'’-]*(?:\\s+(?:(?:de|du|des|la|le|les|sur|en|et)\\s+)?(?:d'|d’|l'|l’)?\\p{Lu}[\\p{L}'’-]*|\\s+(?:d'|d’|l'|l’)\\p{Lu}[\\p{L}'’-]*)*"
     private const val START = "(?<![\\p{L}\\d])"
 
     private val months = listOf(
@@ -285,8 +291,8 @@ object QuickParse {
                 val n = numWord(m.groupValues[1]).toLong()
                 setDate(when (m.groupValues[2].take(2)) { "jo" -> today.plusDays(n); "se" -> today.plusWeeks(n); "mo" -> today.plusMonths(n); else -> today.plusYears(n) })
             } ||
-            // Date complète : « 22/12 », « 22/12/2027 », « le 3.01 »
-            ctx.find(re("$START${PRE}(?:$WD\\s+)?(?:le\\s+)?(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{2,4}))?$END")) { m ->
+            // Date complète : « 22/12 », « 22/12/2027 », « le 3.01 », « 16-12 »
+            ctx.find(re("$START${PRE}(?:$WD\\s+)?(?:le\\s+)?(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{2,4}))?$END")) { m ->
                 val y = m.groups[4]?.value?.toInt()?.let { if (it < 100) 2000 + it else it }
                 setDate(dateFrom(today, m.groupValues[2].toInt(), m.groupValues[3].toInt(), y))
             } ||
@@ -403,10 +409,40 @@ object QuickParse {
         if (d != null && d.year != today.year && hints.isEmpty() && ChronoUnit.DAYS.between(today, d) < 60)
             hints += "C'est l'année prochaine : ${Fmt.dayLong(d, today).lowercase()}."
 
+        /** Cherche dans le texte d'origine (majuscules utiles), sans déborder sur ce qui est déjà compris. */
+        fun findRaw(r: Regex, onMatch: (MatchResult) -> Boolean): Boolean {
+            val masked = String(CharArray(text.length) { if (ctx.used[it]) '\u0001' else text[it] })
+            for (m in r.findAll(masked)) if (ctx.free(m.range) && onMatch(m)) { ctx.take(m.range); return true }
+            return false
+        }
+
+        // ---- Départ : « depuis Hyères », « au départ de Toulon », « en partant de la gare », « depuis ici »
+        var departure = ""
+        val fromWords = "(?i:depuis|au d[ée]part d[e']|d[ée]part d[e']|en partant d[e'])"
+        ctx.find(re("$START(?:depuis|au depart de|depart de|en partant de)\\s+(ma position|ici|chez moi|la maison|mon domicile)$END")) { m ->
+            departure = if (m.groupValues[1] in setOf("ma position", "ici")) "Ma position" else ""
+            true
+        } || findRaw(Regex("(?<![\\p{L}\\d])$fromWords\\s*($NAME)")) { m -> departure = m.groupValues[1].trim(); true } ||
+            findRaw(Regex("(?<![\\p{L}\\d])$fromWords\\s*([^,;\\u0001]+)")) { m ->
+                departure = m.groupValues[1].trim().trimEnd('.', ' ')
+                departure.isNotEmpty()
+            }
+
+        // ---- Lieu sans « @ » : « à Nice », « au Cabinet Martin » (un nom avec une majuscule)
+        if (location.isEmpty()) findRaw(Regex("(?<![\\p{L}\\d])(?:à|a|au|aux|À|A|Au)\\s+($NAME)")) { m ->
+            location = m.groupValues[1].trim(); true
+        }
+
+        // ---- Façon d'y aller : « à pied », « à vélo », « en voiture » (seulement avec un lieu ou un départ : « Course à pied » reste un titre)
+        var travelMode = ""
+        if (location.isNotEmpty() || departure.isNotEmpty()) ctx.find(re("$START(?:a|en)\\s+(pied|velo|bicyclette|voiture)$END")) { m ->
+            travelMode = when (m.groupValues[1]) { "pied" -> "foot"; "voiture" -> "car"; else -> "bike" }; true
+        }
+
         // ---- Titre : ce qui reste
         val title = cleanTitle(text, ctx.used)
         val rest = ctx.spans.sortedBy { it.first }.joinToString(" ") { text.substring(it).trim() }
-        return Parsed(title, date, time, endTime, endDate, duration, rrule, reminder, location, hints, ctx.spans.sortedBy { it.first }, rest)
+        return Parsed(title, date, time, endTime, endDate, duration, rrule, reminder, location, hints, ctx.spans.sortedBy { it.first }, rest, departure, travelMode)
     }
 
     private fun partTime(s: String): LocalTime = when (s.take(3)) {

@@ -136,7 +136,8 @@ class Repo(private val db: Db, private val prefs: Prefs, private val onChanged: 
     fun upcoming(now: LocalDateTime = LocalDateTime.now(), limit: Int = 20, days: Long = 400, withHolidays: Boolean = false): List<Occ> =
         occurrences(now.toLocalDate(), now.toLocalDate().plusDays(days))
             .filter { it.end > now && (withHolidays || it.cal.id != -1L) }
-            .sortedWith(compareBy<Occ>({ it.start.toLocalDate() }, { !it.allDay }, { it.start }))
+            // Le même jour, vos évènements avant le jour férié
+            .sortedWith(compareBy<Occ>({ it.start.toLocalDate() }, { it.cal.id == -1L }, { !it.allDay }, { it.start }))
             .take(limit)
 
     /** Recherche dans les titres, lieux et notes (passé récent et avenir). */

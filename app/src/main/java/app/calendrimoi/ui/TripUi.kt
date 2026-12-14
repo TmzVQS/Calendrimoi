@@ -3,7 +3,14 @@ package app.calendrimoi.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +45,58 @@ import java.time.LocalDateTime
 fun leaveAt(start: LocalDateTime, minutes: Int): LocalDateTime =
     start.minusMinutes(minutes.toLong()).let { it.withMinute(it.minute / 5 * 5).withSecond(0).withNano(0) }
 
+val Travel.Mode.icon: ImageVector get() = when (this) {
+    Travel.Mode.CAR -> Icons.Default.DirectionsCar
+    Travel.Mode.BIKE -> Icons.AutoMirrored.Filled.DirectionsBike
+    Travel.Mode.FOOT -> Icons.AutoMirrored.Filled.DirectionsWalk
+}
+
+/** Choix : en voiture, à vélo, à pied. */
+@Composable
+fun ModeChips(mode: Travel.Mode, onChange: (Travel.Mode) -> Unit) {
+    ChipFlow { Travel.Mode.entries.forEach { m -> Chip(m.label, m == mode, { onChange(m) }, icon = m.icon) } }
+}
+
+/**
+ * Champ d'adresse avec des suggestions (OpenStreetMap) pendant la saisie, les plus proches de [near] d'abord :
+ * « Avenue de Gaulle » propose celles du coin avec leur code postal et leur ville.
+ */
+@Composable
+fun PlaceField(
+    value: String, onChange: (String) -> Unit, label: String, near: Travel.Place?, placeholder: String? = null,
+    supporting: String? = null, trailing: (@Composable () -> Unit)? = null,
+) {
+    val c = Palette.colors
+    var typed by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<Travel.Place>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    Field(value, { onChange(it); typed = true }, label, placeholder = placeholder, supporting = supporting, trailing = trailing)
+    LaunchedEffect(value, typed) {
+        results = emptyList()
+        if (!typed || value.trim().length < 3 || Travel.isHere(value)) return@LaunchedEffect
+        delay(450)
+        searching = true
+        results = try { Travel.suggest(value, near) } finally { searching = false }
+    }
+    if (typed && (results.isNotEmpty() || searching)) Column(
+        Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(c.field),
+    ) {
+        if (results.isEmpty()) Text("Recherche d'adresses…", style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.padding(12.dp))
+        results.forEach { p ->
+            Row(
+                Modifier.fillMaxWidth().clickable { Travel.remember(p.label, p); onChange(p.label); typed = false; results = emptyList() }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Place, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(p.label, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            }
+        }
+        if (results.isNotEmpty()) Text("Garder « ${value.trim()} »", style = MaterialTheme.typography.labelMedium, color = c.textSecondary,
+            modifier = Modifier.fillMaxWidth().clickable { typed = false; results = emptyList() }.padding(12.dp))
+    }
+}
+
 /** Départ lisible : « Hyères », « votre position ». */
 fun departureLabel(from: String) = if (Travel.isHere(from)) "votre position" else from.trim()
 
@@ -46,7 +105,7 @@ fun departureLabel(from: String) = if (Travel.isHere(from)) "votre position" els
  * [start] : début du rendez-vous, pour dire quand partir. [gps] : bouton pour lancer l'appli de GPS.
  */
 @Composable
-fun TripInfo(from: String, to: String, start: LocalDateTime?, debounceMs: Long = 0, gps: Boolean = false, onTrip: (Travel.Trip?) -> Unit = {}) {
+fun TripInfo(from: String, to: String, start: LocalDateTime?, mode: Travel.Mode = Travel.Mode.CAR, debounceMs: Long = 0, gps: Boolean = false, onTrip: (Travel.Trip?) -> Unit = {}) {
     val ctx = LocalContext.current
     val c = Palette.colors
     var retry by remember { mutableIntStateOf(0) }
@@ -56,13 +115,13 @@ fun TripInfo(from: String, to: String, start: LocalDateTime?, debounceMs: Long =
     val needsPermission = Travel.isHere(from) && !remember(retry) { Travel.hasLocationPermission(ctx) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { retry++ }
 
-    LaunchedEffect(from.trim(), to.trim(), retry) {
+    LaunchedEffect(from.trim(), to.trim(), mode, retry) {
         trip = null; error = null; onTrip(null)
         if (from.isBlank() || to.isBlank() || needsPermission) return@LaunchedEffect
         if (debounceMs > 0) delay(debounceMs)
         loading = true
         try {
-            val t = Travel.estimate(ctx, from, to)
+            val t = Travel.estimate(ctx, from, to, mode)
             trip = t; onTrip(t)
         } catch (e: Travel.TravelException) {
             error = e.message
@@ -76,7 +135,7 @@ fun TripInfo(from: String, to: String, start: LocalDateTime?, debounceMs: Long =
     }
 
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Icon(Icons.Default.DirectionsCar, null, tint = c.textSecondary, modifier = Modifier.size(20.dp))
+        Icon(mode.icon, null, tint = c.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             val t = trip
@@ -87,9 +146,9 @@ fun TripInfo(from: String, to: String, start: LocalDateTime?, debounceMs: Long =
                         modifier = Modifier.clickable { permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }.padding(vertical = 4.dp))
                 }
                 t != null -> {
-                    Text("${Fmt.duration(t.minutes.toLong())} de route · ${t.km} km", style = MaterialTheme.typography.bodyLarge, color = c.text)
+                    Text("${Fmt.duration(t.minutes.toLong())} ${if (mode == Travel.Mode.CAR) "de route" else mode.label.lowercase()} · ${t.km} km", style = MaterialTheme.typography.bodyLarge, color = c.text)
                     Text(
-                        (if (t.byRoad) "En voiture, hors circulation" else "Estimation à vol d'oiseau (itinéraire indisponible)") + ", depuis ${departureLabel(from)}",
+                        (if (!t.byRoad) "Estimation à vol d'oiseau (itinéraire indisponible)" else if (mode == Travel.Mode.CAR) "En voiture, hors circulation" else mode.label) + ", depuis ${departureLabel(from)}",
                         style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
                     )
                     if (start != null && start.isAfter(LocalDateTime.now())) {

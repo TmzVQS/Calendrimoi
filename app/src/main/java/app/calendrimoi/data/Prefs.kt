@@ -28,6 +28,12 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     var defaultDuration by int("default_duration", 60)
     /** Rappel par défaut (minutes avant ; -1 = aucun). */
     var defaultReminder by int("default_reminder", 30)
+    private var defaultRemindersRaw by string("default_reminders")
+    /** Rappels par défaut (avec une heure), plusieurs possibles : 15 min et la veille… */
+    var defaultReminders: List<Int>
+        get() = if (sp.contains("default_reminders")) defaultRemindersRaw.split(',').mapNotNull { it.trim().toIntOrNull() }
+            else listOfNotNull(defaultReminder.takeIf { it >= 0 })
+        set(v) { defaultRemindersRaw = v.distinct().sorted().joinToString(","); defaultReminder = v.minOrNull() ?: -1 }
     /** Rappel par défaut d'une journée entière (voir Fmt.reminderChoicesAllDay ; -100000 = aucun). */
     var defaultReminderAllDay by int("default_reminder_all_day", -540)
     var showHolidays by bool("holidays", true)
@@ -43,6 +49,8 @@ class Prefs(context: Context, name: String = "calendrimoi") {
 
     /** Départ habituel pour le temps de trajet (adresse, ville, ou « Ma position »). */
     var homeAddress by string("home_address")
+    /** Façon de se déplacer par défaut : « car », « bike », « foot ». */
+    var travelMode by string("travel_mode")
 
     // --- Mises à jour ---
     var autoCheckUpdates by bool("auto_updates", true)
@@ -59,7 +67,7 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Réglages repris dans une sauvegarde. */
     private val portable = listOf(
         "theme", "default_duration", "default_reminder", "default_reminder_all_day", "holidays", "week_numbers", "start_tab",
-        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address",
+        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address", "travel_mode", "default_reminders",
     )
 
     fun exportJson(): JSONObject {

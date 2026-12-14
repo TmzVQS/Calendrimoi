@@ -67,7 +67,10 @@ import app.calendrimoi.data.CalKind
 import app.calendrimoi.data.Fmt
 import app.calendrimoi.data.Ics
 import app.calendrimoi.data.Occ
+import app.calendrimoi.data.QuickParse
+import app.calendrimoi.data.withHabit
 import app.calendrimoi.net.Travel
+import androidx.compose.runtime.produceState
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDateTime
@@ -115,7 +118,7 @@ fun EventScreen(eventId: Long, start: LocalDateTime, padding: PaddingValues) {
                     InfoLine(Icons.Default.Place, e.location, "Ouvrir le plan") { openUrl(ctx, "geo:0,0?q=" + Uri.encode(e.location)) }
                     // Temps de trajet : départ de l'évènement, sinon départ habituel, sinon à la demande depuis la position
                     val from = e.departure.ifBlank { app.prefs.homeAddress }.ifBlank { if (tripHere) Travel.HERE else "" }
-                    if (from.isNotBlank()) TripInfo(from, e.location, if (o.allDay) null else o.start, gps = true)
+                    if (from.isNotBlank()) TripInfo(from, e.location, if (o.allDay) null else o.start, Travel.Mode.of(e.travelMode.ifBlank { app.prefs.travelMode }), gps = true)
                     else InfoLine(Icons.Default.DirectionsCar, "Temps de trajet depuis ma position", "Calculer") { tripHere = true }
                 }
                 if (e.reminders.isNotEmpty()) InfoLine(Icons.Default.NotificationsNone, e.reminders.joinToString("\n") { Fmt.reminder(it, e.allDay) }, null)
@@ -217,10 +220,28 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
     var addReminder by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
     var trip by remember { mutableStateOf<Travel.Trip?>(null) }
+    val ctx = LocalContext.current
+    // Titre d'ouverture : ce qui y est déjà a été compris par la saisie rapide
+    val initialTitle = remember { d.title }
+    val understood = remember(d.title) {
+        if (d.title == initialTitle) null else {
+            val p0 = QuickParse.parse(d.title)
+            val habit = app.repo.habitFor(p0.title)
+            val p = if (d.original == null && !d.whenEdited) p0.withHabit(habit, LocalDateTime.now()).first else p0
+            val dur = habit?.durationMin?.takeIf { it > 0 && p.time != null && p.durationMin == null && p.endTime == null } ?: app.prefs.defaultDuration
+            val any = p.date != null || p.time != null || p.rrule != null || p.location.isNotEmpty() || p.departure.isNotEmpty() || p.reminderMin != null
+            if (any && p.title.isNotBlank()) p to dur else null
+        }
+    }
+    fun applyUnderstood(p: app.calendrimoi.data.Parsed, dur: Int) {
+        d.applyParsed(p, dur) { allDay -> if (allDay) listOfNotNull(app.prefs.defaultReminderAllDay.takeIf { it > -100000 }) else app.prefs.defaultReminders }
+    }
 
     if (d.calendarId == 0L) cals?.firstOrNull()?.let { d.calendarId = (app.repo.defaultCalendar() ?: it).id }
 
     fun save() {
+        // Nouvel évènement : ce qui est écrit dans le titre compte, sauf si les dates ont été choisies à la main
+        understood?.let { (p, dur) -> if (d.original == null && !d.whenEdited) applyUnderstood(p, dur) }
         error = d.problem()
         if (error != null) return
         val built = d.build()
@@ -245,6 +266,25 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.separator, cursorColor = c.accent),
                 )
+                // Date, heure, lieu… écrits dans le titre : on les reconnaît comme dans la saisie rapide
+                understood?.let { (p, dur) ->
+                    Spacer(Modifier.height(8.dp))
+                    val (s0, e0) = p.range(LocalDateTime.now(), dur)
+                    val what = listOfNotNull(
+                        if (p.date != null || p.time != null) Fmt.full(p.time == null, s0, e0) else null,
+                        p.rrule?.describe(s0.toLocalDate()),
+                        p.location.ifBlank { null },
+                        p.departure.ifBlank { null }?.let { "depuis ${departureLabel(it)}" },
+                        p.travelMode.ifBlank { null }?.let { Travel.Mode.of(it).label.lowercase() },
+                    ).joinToString(" · ")
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.accent.copy(alpha = 0.12f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Compris : « ${p.title} »", style = MaterialTheme.typography.labelLarge, color = c.text)
+                            Text(what, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        }
+                        TextButton({ applyUnderstood(p, dur) }) { Text("Appliquer", color = c.accent) }
+                    }
+                }
                 val list = cals.orEmpty()
                 if (list.size > 1) {
                     Spacer(Modifier.height(10.dp))
@@ -255,19 +295,22 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         item {
             MvCard {
                 SwitchRow("Toute la journée", null, d.allDay) { on ->
+                    d.whenEdited = true
                     d.allDay = on
                     d.reminders.clear()
                     if (on) app.prefs.defaultReminderAllDay.takeIf { it > -100000 }?.let { d.reminders += it }
-                    else app.prefs.defaultReminder.takeIf { it >= 0 }?.let { d.reminders += it }
+                    else d.reminders += app.prefs.defaultReminders
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DateField("Début", d.startDate, { v -> v?.let { nd ->
+                        d.whenEdited = true
                         val shift = java.time.temporal.ChronoUnit.DAYS.between(d.startDate, nd)
                         d.startDate = nd; d.endDate = d.endDate.plusDays(shift)
                         if (d.weekdays.size <= 1) { d.weekdays.clear(); d.weekdays += nd.dayOfWeek }
                     } }, Modifier.weight(1.4f))
                     if (!d.allDay) TimeField("Heure", d.startTime, { t ->
+                        d.whenEdited = true
                         val dur = Duration.between(d.start, d.end)
                         d.startTime = t
                         val ne = d.start.plus(dur)
@@ -325,10 +368,15 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         item {
             MvCard {
                 SectionTitle("Rappels")
+                // D'un geste : 15 min, 30 min, 1 h, 1 jour, 2 jours avant (plusieurs possibles) ; les autres en plus
+                val quick = if (d.allDay) Fmt.reminderChoicesAllDay else Fmt.quickReminders
                 ChipFlow {
-                    d.reminders.sorted().forEach { m -> Chip(Fmt.reminder(m, d.allDay), true, { d.reminders.remove(m) }, icon = Icons.Default.Close) }
+                    quick.forEach { m ->
+                        Chip(if (d.allDay) Fmt.reminder(m, true) else Fmt.reminderShort(m), m in d.reminders, { if (m in d.reminders) d.reminders.remove(m) else d.reminders += m })
+                    }
+                    d.reminders.filter { it !in quick }.sorted().forEach { m -> Chip(Fmt.reminder(m, d.allDay), true, { d.reminders.remove(m) }, icon = Icons.Default.Close) }
                     Box {
-                        Chip("Ajouter", false, { addReminder = true }, icon = Icons.Default.Add)
+                        Chip("Autre", false, { addReminder = true }, icon = Icons.Default.Add)
                         DropdownMenu(addReminder, { addReminder = false }) {
                             (if (d.allDay) Fmt.reminderChoicesAllDay else Fmt.reminderChoices).filter { it !in d.reminders }.forEach { m ->
                                 DropdownMenuItem({ Text(Fmt.reminder(m, d.allDay)) }, { d.reminders += m; addReminder = false })
@@ -341,12 +389,15 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         }
         item {
             MvCard {
-                Field(d.location, { d.location = it }, "Lieu", placeholder = "Adresse, cabinet, salle…")
-                Spacer(Modifier.height(8.dp))
                 // Départ : pour le temps de trajet (vide = départ habituel des Réglages)
                 val home = app.prefs.homeAddress
-                Field(
-                    d.departure, { d.departure = it }, "Départ (temps de trajet)", placeholder = "Ville ou adresse de départ",
+                val from = d.departure.ifBlank { home }
+                // Coordonnées du départ : les adresses proposées pour le lieu sont les plus proches d'abord
+                val near by produceState<Travel.Place?>(null, from) { value = Travel.locate(ctx, from) }
+                PlaceField(d.location, { d.location = it }, "Lieu", near, placeholder = "Adresse, ville, cabinet…")
+                Spacer(Modifier.height(8.dp))
+                PlaceField(
+                    d.departure, { d.departure = it }, "Départ (temps de trajet)", near = null, placeholder = "Ville ou adresse de départ",
                     supporting = if (d.departure.isBlank()) (if (home.isNotBlank()) "Vide : depuis ${departureLabel(home)} (départ habituel)" else "Facultatif") else null,
                     trailing = {
                         IconButton({ d.departure = if (Travel.isHere(d.departure)) "" else Travel.HERE }) {
@@ -354,9 +405,11 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
                         }
                     },
                 )
-                val from = d.departure.ifBlank { home }
                 if (d.location.isNotBlank() && from.isNotBlank()) {
-                    TripInfo(from, d.location, if (d.allDay) null else d.start, debounceMs = 900) { trip = it }
+                    val mode = Travel.Mode.of(d.travelMode.ifBlank { app.prefs.travelMode })
+                    Spacer(Modifier.height(6.dp))
+                    ModeChips(mode) { d.travelMode = it.id }
+                    TripInfo(from, d.location, if (d.allDay) null else d.start, mode, debounceMs = 900) { trip = it }
                     val t = trip
                     if (t != null && !d.allDay) {
                         // Prévenu 15 min avant l'heure de départ (arrondi aux 5 minutes)

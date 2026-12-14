@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,7 +75,7 @@ fun SettingsScreen(padding: PaddingValues) {
                     else -> "Chiffrée, automatique · ${ago(backup.last)}"
                 }, Icons.Default.Backup, iconTint = if (!app.backup.hasPassword || backup.error.isNotBlank()) Palette.colors.warn else null) { nav.push(Route.Sub(Page.BACKUP)) }
                 RowItem("Importer un agenda", "Google, Proton, Apple, Outlook, fichier .ics…", Icons.Default.SyncAlt) { nav.push(Route.Connect) }
-                RowItem("Rappels", if (app.prefs.remindersOn) "Par défaut : ${Fmt.reminder(app.prefs.defaultReminder, false).lowercase()}" else "Désactivés", Icons.Default.Notifications) { nav.push(Route.Sub(Page.REMINDERS)) }
+                RowItem("Rappels", if (app.prefs.remindersOn) app.prefs.defaultReminders.ifEmpty { null }?.let { l -> "Par défaut : " + l.joinToString(", ") { Fmt.reminderShort(it) } } ?: "Aucun par défaut" else "Désactivés", Icons.Default.Notifications) { nav.push(Route.Sub(Page.REMINDERS)) }
                 RowItem("Affichage", "Thème, jours fériés, numéros de semaine", Icons.Default.Palette) { nav.push(Route.Sub(Page.DISPLAY)) }
                 RowItem("Widgets", "Vos rendez-vous sur l'écran d'accueil", Icons.Default.Widgets) { nav.push(Route.Sub(Page.WIDGETS)) }
                 RowItem("Temps de trajet", app.prefs.homeAddress.ifBlank { null }?.let { "Départ habituel : ${departureLabel(it)}" } ?: "Choisir votre départ habituel",
@@ -114,29 +115,34 @@ private fun TravelPage() {
     val app = LocalApp.current
     val c = Palette.colors
     var home by remember { mutableStateOf(app.prefs.homeAddress) }
+    var mode by remember { mutableStateOf(Travel.Mode.of(app.prefs.travelMode)) }
     fun set(v: String) { home = v; app.prefs.homeAddress = v.trim() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MvCard {
             Text("D'où partez-vous d'habitude ?", style = MaterialTheme.typography.titleMedium, color = c.text)
             Spacer(Modifier.height(4.dp))
-            Text("Pour chaque rendez-vous avec un lieu, Calendrimoi dit combien de temps il faut pour y aller en voiture (hors circulation) et à quelle heure partir. " +
+            Text("Pour chaque rendez-vous avec un lieu, Calendrimoi dit combien de temps il faut pour y aller en voiture (hors circulation), à vélo ou à pied, et à quelle heure partir. " +
                 "Un autre départ peut être choisi dans chaque évènement.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             Spacer(Modifier.height(10.dp))
-            Field(home, { set(it) }, "Départ habituel", placeholder = "Ex. : Hyères, ou 12 rue des Lilas, Toulon")
+            PlaceField(home, { set(it) }, "Départ habituel", near = null, placeholder = "Ex. : Hyères, ou 12 rue des Lilas, Toulon")
             Spacer(Modifier.height(8.dp))
             ChipFlow {
                 Chip(Travel.HERE + " (GPS)", Travel.isHere(home), { set(if (Travel.isHere(home)) "" else Travel.HERE) }, icon = Icons.Default.MyLocation)
                 if (home.isNotBlank()) Chip("Aucun", false, { set("") })
             }
+            Spacer(Modifier.height(12.dp))
+            Text("Pour y aller, d'habitude", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
+            Spacer(Modifier.height(6.dp))
+            ModeChips(mode) { mode = it; app.prefs.travelMode = it.id }
         }
         if (home.isNotBlank()) MvCard {
             SectionTitle("Essai")
             var to by remember { mutableStateOf("") }
             Field(to, { to = it }, "Aller à…", placeholder = "Ex. : Nice")
-            if (to.isNotBlank()) TripInfo(home, to, null, debounceMs = 900, gps = true)
+            if (to.isNotBlank()) TripInfo(home, to, null, mode, debounceMs = 900, gps = true)
         }
         MvCard(color = c.field) {
-            Text("Le départ et le lieu sont envoyés à OpenStreetMap (Nominatim pour trouver l'adresse, OSRM pour l'itinéraire), sans aucun identifiant, " +
+            Text("Le départ et le lieu sont envoyés à OpenStreetMap (Photon et Nominatim pour les adresses, OSRM pour l'itinéraire), sans aucun identifiant, " +
                 "seulement quand un rendez-vous a un lieu et un départ. Votre position n'est jamais enregistrée. « Y aller avec mon GPS » ouvre l'appli de votre choix " +
                 "(Waze, Google Maps, OsmAnd, Organic Maps…).", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
@@ -152,7 +158,7 @@ private fun RemindersPage() {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var on by remember { mutableStateOf(app.prefs.remindersOn) }
-    var def by remember { mutableIntStateOf(app.prefs.defaultReminder) }
+    val def = remember { mutableStateListOf<Int>().apply { addAll(app.prefs.defaultReminders) } }
     var defDay by remember { mutableIntStateOf(app.prefs.defaultReminderAllDay) }
     var snooze by remember { mutableIntStateOf(app.prefs.snoozeMin) }
     var linked by remember { mutableStateOf(app.prefs.remindLinked) }
@@ -176,11 +182,13 @@ private fun RemindersPage() {
         MvCard {
             SwitchRow("Rappels", "Une notification avant chaque évènement qui en a un", on) { on = it; app.prefs.remindersOn = it; Reminders.reschedule(ctx) }
             Spacer(Modifier.height(8.dp))
-            Text("Rappel par défaut (avec une heure)", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
+            Text("Rappels par défaut (avec une heure) : plusieurs possibles", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
             Spacer(Modifier.height(6.dp))
             ChipFlow {
-                Chip("Aucun", def < 0, { def = -1; app.prefs.defaultReminder = -1 })
-                listOf(0, 10, 15, 30, 60, 120, 24 * 60).forEach { m -> Chip(Fmt.reminder(m, false), def == m, { def = m; app.prefs.defaultReminder = m }) }
+                Chip("Aucun", def.isEmpty(), { def.clear(); app.prefs.defaultReminders = emptyList() })
+                Fmt.quickReminders.forEach { m ->
+                    Chip(Fmt.reminderShort(m), m in def, { if (m in def) def.remove(m) else def += m; app.prefs.defaultReminders = def.toList() })
+                }
             }
             Spacer(Modifier.height(12.dp))
             Text("Rappel par défaut (journée entière)", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)

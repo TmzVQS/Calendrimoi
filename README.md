@@ -33,7 +33,10 @@ Touchez **+** et écrivez votre rendez-vous en français. Calendrimoi souligne c
 | Garde alternée un week-end sur deux | samedi et dimanche, une semaine sur deux |
 | Vacances du 21 au 27 décembre | sur plusieurs jours |
 | Ostéo jeudi en huit · Départ fin janvier · Repas à Noël | les tournures courantes |
-| Réunion jeudi 10h @ Salle B | avec le lieu |
+| Réunion jeudi 10h @ Salle B · Réunion à Nice jeudi 9h | avec le lieu |
+| Mariage samedi 15h à Aix-en-Provence depuis Toulon | avec le départ, pour le temps de trajet |
+| Kiné mardi 18h à Hyères à vélo · … à pied | la façon d'y aller |
+| Rendez-vous vendredi à 15 heures · Rdv 16-12 10h | les heures en lettres, les dates avec un tiret |
 
 Les titres que vous utilisez souvent sont proposés avec leur heure et leur durée habituelles
 (« Dentiste · 9h30 · 1 h »). Écrivez juste « Dentiste » : l'heure habituelle (et le jour, s'il revient
@@ -45,7 +48,9 @@ d'habitude » la retire.
 - **Mois, Agenda, Jour** : grille du mois avec les évènements, liste des jours à venir, journée heure par heure (touchez un créneau vide pour y ajouter un rendez-vous).
 - **Évènements complets** : journée entière ou heures, plusieurs jours, répétitions (tous les jours, en semaine, toutes les semaines ou toutes les deux semaines avec choix des jours, tous les mois le 15 ou le 3e mardi, tous les ans, jusqu'à une date), rappels multiples, lieu (ouvre le plan), notes, couleur.
 - Modifier ou supprimer **seulement une date** d'une série, **celle-ci et les suivantes**, ou **toute la série**.
-- **Temps de trajet** : donnez un lieu (« Nice ») et un départ (« Hyères », votre position GPS, ou votre départ habituel des Réglages) ; Calendrimoi indique la durée en voiture hors circulation, la distance, l'heure à laquelle partir, propose un rappel avant de partir, et « Y aller avec mon GPS » ouvre l'appli de votre choix (Waze, Google Maps, OsmAnd, Organic Maps…). Calcul par OpenStreetMap (Nominatim et OSRM), sans identifiant.
+- **Temps de trajet** : donnez un lieu (« Nice ») et un départ (« Hyères », votre position GPS, ou votre départ habituel des Réglages) ; Calendrimoi indique la durée en voiture (hors circulation), à vélo ou à pied, la distance, l'heure à laquelle partir, propose un rappel avant de partir, et « Y aller avec mon GPS » ouvre l'appli de votre choix (Waze, Google Maps, OsmAnd, Organic Maps…). En tapant une adresse, les rues du même nom les plus proches sont proposées avec leur code postal et leur ville. Calcul par OpenStreetMap (Photon, Nominatim et OSRM), sans identifiant.
+- **Rappels d'un geste** : 15 min, 30 min, 1 h, 1 jour, 2 jours avant (plusieurs à la fois), et autant de rappels par défaut que vous voulez.
+- Dans « Plus d'options », un titre comme « Garage mercredi 8h30 à Toulon » est compris lui aussi.
 - **Rappels** à l'heure exacte, avec « Rappeler plus tard » dans la notification.
 - **Jours fériés** français, calculés sans Internet.
 - **Recherche** dans les titres, lieux et notes.

@@ -56,6 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -233,8 +235,9 @@ private fun CalRow(cal: Cal, count: Int) {
     val c = Palette.colors
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { nav.push(Route.CalendarEdit(cal.id)) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (cal.visible) Color(cal.color) else c.field)
-            .clickable { app.repo.saveCalendar(cal.copy(visible = !cal.visible)) }, contentAlignment = Alignment.Center) {
-            if (cal.visible) Icon(Icons.Default.Check, "Affiché", tint = Color.White, modifier = Modifier.size(16.dp))
+            .clickable(onClickLabel = if (cal.visible) "Masquer" else "Afficher") { app.repo.saveCalendar(cal.copy(visible = !cal.visible)) }
+            .semantics { contentDescription = if (cal.visible) "Affiché" else "Masqué" }, contentAlignment = Alignment.Center) {
+            if (cal.visible) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

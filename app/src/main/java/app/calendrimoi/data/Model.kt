@@ -72,6 +72,8 @@ data class Event(
     val color: Int? = null,
     /** Lieu de départ, pour estimer le temps de trajet jusqu'à [location] (propre à Calendrimoi). */
     val departure: String = "",
+    /** Façon d'y aller : « car », « bike », « foot » (vide = celle des Réglages). */
+    val travelMode: String = "",
 ) {
     val duration: Duration get() = Duration.between(start, end).let { if (it.isNegative) Duration.ZERO else it }
     val recurring: Boolean get() = rrule.isNotBlank()
@@ -229,6 +231,15 @@ object Fmt {
     }
 
     val reminderChoices = listOf(0, 5, 10, 15, 30, 60, 120, 24 * 60, 2 * 24 * 60, 7 * 24 * 60)
+    /** Rappels proposés d'un geste : 15 min, 30 min, 1 h, 1 jour, 2 jours avant. */
+    val quickReminders = listOf(15, 30, 60, 24 * 60, 2 * 24 * 60)
+
+    /** Texte court d'un rappel (avec une heure) : « 15 min avant », « 1 jour avant ». */
+    fun reminderShort(min: Int): String = when {
+        min == 0 -> "Au début"
+        min > 0 && min % (24 * 60) == 0 -> (min / (24 * 60)).let { "$it jour" + (if (it > 1) "s" else "") + " avant" }
+        else -> reminder(min, false)
+    }
     /** Journée entière : le jour même à 9 h, la veille à 18 h, 2 jours avant à 9 h, une semaine avant à 9 h. */
     val reminderChoicesAllDay = listOf(-540, 360, 24 * 60 + 900, 6 * 24 * 60 + 900)
 }

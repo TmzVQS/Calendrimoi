@@ -23,6 +23,10 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
@@ -67,7 +71,14 @@ private object W {
 }
 
 object Widgets {
+    /**
+     * Change à chaque mise à jour demandée. Un widget déjà affiché n'est que recomposé par Glance
+     * (provideGlance n'est pas rappelé) : ses données doivent donc être relues dans la composition.
+     */
+    val tick = MutableStateFlow(0L)
+
     suspend fun updateAll(context: Context) {
+        tick.value = tick.value + 1
         NextWidget().updateAll(context)
         AgendaWidget().updateAll(context)
         MonthWidget().updateAll(context)
@@ -133,14 +144,26 @@ private fun Frame(content: @Composable () -> Unit) {
     Box(GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(W.bg).padding(12.dp)) { content() }
 }
 
+/** Données relues à chaque changement de la base ou mise à jour demandée (voir [Widgets.tick]). */
+@Composable
+private fun <T> fresh(context: Context, read: app.calendrimoi.data.Repo.() -> T): T {
+    val repo = app(context).repo
+    val version by repo.version.collectAsState()
+    val tick by Widgets.tick.collectAsState()
+    return remember(version, tick) { repo.read() }
+}
+
 // ---------- Prochain rendez-vous (2×2 et plus) ----------
 
 class NextWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val items = withContext(Dispatchers.IO) { app(context).repo.upcoming(limit = 4) }
-        provideContent { GlanceTheme { NextContent(context, items) } }
+        provideContent {
+            // Jours fériés compris (Noël…) : sinon « Rien de prévu » alors que le mois en montre
+            val items = fresh(context) { upcoming(limit = 4, withHolidays = true) }
+            GlanceTheme { NextContent(context, items) }
+        }
     }
 }
 
@@ -199,8 +222,10 @@ class AgendaWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val items = withContext(Dispatchers.IO) { app(context).repo.upcoming(limit = 60, days = 60, withHolidays = true) }
-        provideContent { GlanceTheme { AgendaContent(context, items) } }
+        provideContent {
+            val items = fresh(context) { upcoming(limit = 60, days = 60, withHolidays = true) }
+            GlanceTheme { AgendaContent(context, items) }
+        }
     }
 }
 
@@ -249,11 +274,14 @@ class MonthWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val today = LocalDate.now()
-        val first = YearMonth.from(today).atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val days = withContext(Dispatchers.IO) { app(context).repo.byDay(first, first.plusDays(41)) }
-        val next = withContext(Dispatchers.IO) { app(context).repo.upcoming(limit = 3) }
-        provideContent { GlanceTheme { MonthContent(context, today, first, days, next) } }
+        provideContent {
+            val (today, first, data) = fresh(context) {
+                val today = LocalDate.now()
+                val first = YearMonth.from(today).atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                Triple(today, first, byDay(first, first.plusDays(41)) to upcoming(limit = 3, withHolidays = true))
+            }
+            GlanceTheme { MonthContent(context, today, first, data.first, data.second) }
+        }
     }
 }
 
@@ -321,12 +349,13 @@ class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val now = LocalDateTime.now()
-        val (today, next) = withContext(Dispatchers.IO) {
-            val r = app(context).repo
-            r.occurrences(now.toLocalDate(), now.toLocalDate()) to r.upcoming(now, limit = 1)
+        provideContent {
+            val (now, data) = fresh(context) {
+                val now = LocalDateTime.now()
+                now to (occurrences(now.toLocalDate(), now.toLocalDate()) to upcoming(now, limit = 1, withHolidays = true))
+            }
+            GlanceTheme { TodayContent(context, now, data.first, data.second.firstOrNull()) }
         }
-        provideContent { GlanceTheme { TodayContent(context, now, today, next.firstOrNull()) } }
     }
 }
 
