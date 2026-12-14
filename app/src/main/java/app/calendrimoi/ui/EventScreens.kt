@@ -412,13 +412,13 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
                     TripInfo(from, d.location, if (d.allDay) null else d.start, mode, debounceMs = 900) { trip = it }
                     val t = trip
                     if (t != null && !d.allDay) {
-                        // Prévenu 15 min avant l'heure de départ (arrondi aux 5 minutes)
-                        val before = (t.minutes + 15 + 4) / 5 * 5
-                        // Une seule heure dans le libellé : celle où le rappel sonne (« 15 min » se compte avant le départ)
-                        val ring = Fmt.time(d.start.minusMinutes(before.toLong()))
-                        ChipFlow { Chip("Me prévenir à $ring (15 min avant de partir)", before in d.reminders, { if (before in d.reminders) d.reminders.remove(before) else d.reminders += before }, icon = Icons.Default.NotificationsNone) }
-                        if (app.prefs.leaveAlert && app.prefs.remindersOn) Text("Et à ${Fmt.time(leaveAt(d.start, t.minutes))}, l'alerte « Il est l'heure de partir ».",
-                            style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.padding(top = 2.dp))
+                        // Alertes de départ (automatiques, Réglages › Temps de trajet) : rien à cocher ici, on dit seulement quand
+                        if (app.prefs.leaveAlert && app.prefs.remindersOn) {
+                            val leave = leaveAt(d.start, t.minutes)
+                            val text = if (app.prefs.leaveEarly) "Alertes de départ : ${Fmt.time(leave.minusMinutes(15))} (départ dans 15 min) et ${Fmt.time(leave)} (il est l'heure de partir)."
+                                else "Alerte « Il est l'heure de partir » à ${Fmt.time(leave)}."
+                            Text(text, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.padding(top = 2.dp))
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))

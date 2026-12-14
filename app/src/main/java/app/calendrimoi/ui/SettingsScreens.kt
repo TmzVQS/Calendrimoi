@@ -146,6 +146,12 @@ private fun TravelPage() {
                 leave = it; app.prefs.leaveAlert = it
                 if (it) scope.launch { Leave.refresh(app) } else { app.prefs.leaveTrips = ""; Reminders.reschedule(app) }
             }
+            if (leave) {
+                var early by remember { mutableStateOf(app.prefs.leaveEarly) }
+                SwitchRow("Me prévenir aussi 15 min avant de partir", "Une alerte « Départ dans 15 min » en plus, pour se préparer.", early) {
+                    early = it; app.prefs.leaveEarly = it; Reminders.reschedule(app)
+                }
+            }
         }
         if (home.isNotBlank()) MvCard {
             SectionTitle("Essai")

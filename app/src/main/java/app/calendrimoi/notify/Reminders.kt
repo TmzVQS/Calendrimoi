@@ -28,7 +28,7 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /** Un rappel à envoyer : l'occurrence et l'heure du rappel ([leave] : « il est l'heure de partir », [minutes] de trajet). */
-data class Due(val occ: Occ, val at: LocalDateTime, val minutes: Int, val leave: Boolean = false)
+data class Due(val occ: Occ, val at: LocalDateTime, val minutes: Int, val leave: Boolean = false, /** 15 min avant l'heure de départ */ val early: Boolean = false)
 
 object Reminders {
     const val CHANNEL = "rappels"

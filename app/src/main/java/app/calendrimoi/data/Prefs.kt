@@ -54,6 +54,8 @@ class Prefs(context: Context, name: String = "calendrimoi") {
 
     /** Alerte « Il est l'heure de partir » pour les rendez-vous qui ont un lieu. */
     var leaveAlert by bool("leave_alert", true)
+    /** Et une alerte 15 min avant l'heure de départ (« Départ dans 15 min »). */
+    var leaveEarly by bool("leave_early", false)
     /** Trajets calculés pour ces alertes (JSON, recalculé : pas dans les réglages portables). */
     var leaveTrips by string("leave_trips")
 
@@ -78,7 +80,7 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Réglages repris dans une sauvegarde. */
     private val portable = listOf(
         "theme", "default_duration", "default_reminder", "default_reminder_all_day", "holidays", "week_numbers", "start_tab",
-        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address", "travel_mode", "default_reminders", "leave_alert",
+        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address", "travel_mode", "default_reminders", "leave_alert", "leave_early",
     )
 
     fun exportJson(): JSONObject {

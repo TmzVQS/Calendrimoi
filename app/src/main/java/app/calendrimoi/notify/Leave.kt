@@ -34,6 +34,8 @@ object Leave {
     /** Rendez-vous regardés : ceux qui commencent dans les 36 prochaines heures. */
     private const val HORIZON_H = 36L
     private val mutex = Mutex()
+    /** Alerte « Départ dans 15 min » (réglage). */
+    const val EARLY = 15L
 
     /** Trajet retenu pour une occurrence (la clé change si le lieu, le départ ou le mode change). */
     data class Known(val minutes: Int, val mode: Travel.Mode, val computed: Long)
@@ -101,17 +103,19 @@ object Leave {
         if (!app.prefs.leaveAlert) return emptyList()
         val known = read(app)
         if (known.isEmpty()) return emptyList()
-        return candidates(app, after.minusHours(1)).mapNotNull { o ->
-            val k = known[key(app, o)] ?: return@mapNotNull null
+        val early = app.prefs.leaveEarly
+        return candidates(app, after.minusHours(1)).flatMap { o ->
+            val k = known[key(app, o)] ?: return@flatMap emptyList()
             val at = leaveAt(o.start, k.minutes)
-            if (at > after && at <= horizon) Due(o, at, k.minutes, leave = true) else null
+            listOfNotNull(Due(o, at, k.minutes, leave = true), if (early) Due(o, at.minusMinutes(EARLY), k.minutes, leave = true, early = true) else null)
+                .filter { it.at > after && it.at <= horizon }
         }
     }
 
     fun notify(context: Context, d: Due) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val o = d.occ
-        val id = ("partir " + o.key).hashCode()
+        val id = ((if (d.early) "bientot " else "partir ") + o.key).hashCode()
         val open = PendingIntent.getActivity(context, id, Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_EVENT, o.event.id).putExtra(MainActivity.EXTRA_START, o.start.toString())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -123,7 +127,7 @@ object Leave {
         val n = NotificationCompat.Builder(context, Reminders.CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(o.color)
-            .setContentTitle("Il est l'heure de partir")
+            .setContentTitle(if (d.early) "Départ dans $EARLY min" else "Il est l'heure de partir")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n${o.event.location}"))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
