@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.NotificationsNone
@@ -40,6 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -64,6 +67,7 @@ import app.calendrimoi.data.CalKind
 import app.calendrimoi.data.Fmt
 import app.calendrimoi.data.Ics
 import app.calendrimoi.data.Occ
+import app.calendrimoi.net.Travel
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDateTime
@@ -90,6 +94,7 @@ fun EventScreen(eventId: Long, start: LocalDateTime, padding: PaddingValues) {
     val e = o.event
     var askEdit by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    var tripHere by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -106,7 +111,13 @@ fun EventScreen(eventId: Long, start: LocalDateTime, padding: PaddingValues) {
                 Spacer(Modifier.height(14.dp))
                 InfoLine(Icons.Default.Schedule, Fmt.full(o.allDay, o.start, o.end), Fmt.relative(o.start, o.end, o.allDay))
                 e.rule?.let { InfoLine(Icons.Default.Repeat, it.describe(e.start.toLocalDate()), if (e.exdates.isNotEmpty()) "${e.exdates.size} date(s) retirée(s)" else null) }
-                if (e.location.isNotBlank()) InfoLine(Icons.Default.Place, e.location, "Ouvrir le plan") { openUrl(ctx, "geo:0,0?q=" + Uri.encode(e.location)) }
+                if (e.location.isNotBlank()) {
+                    InfoLine(Icons.Default.Place, e.location, "Ouvrir le plan") { openUrl(ctx, "geo:0,0?q=" + Uri.encode(e.location)) }
+                    // Temps de trajet : départ de l'évènement, sinon départ habituel, sinon à la demande depuis la position
+                    val from = e.departure.ifBlank { app.prefs.homeAddress }.ifBlank { if (tripHere) Travel.HERE else "" }
+                    if (from.isNotBlank()) TripInfo(from, e.location, if (o.allDay) null else o.start, gps = true)
+                    else InfoLine(Icons.Default.DirectionsCar, "Temps de trajet depuis ma position", "Calculer") { tripHere = true }
+                }
                 if (e.reminders.isNotEmpty()) InfoLine(Icons.Default.NotificationsNone, e.reminders.joinToString("\n") { Fmt.reminder(it, e.allDay) }, null)
                 if (e.notes.isNotBlank()) InfoLine(Icons.AutoMirrored.Filled.Notes, e.notes, null)
             }
@@ -205,6 +216,7 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
     var error by remember { mutableStateOf<String?>(null) }
     var addReminder by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
+    var trip by remember { mutableStateOf<Travel.Trip?>(null) }
 
     if (d.calendarId == 0L) cals?.firstOrNull()?.let { d.calendarId = (app.repo.defaultCalendar() ?: it).id }
 
@@ -330,6 +342,28 @@ fun EventEditScreen(d: EventDraft, padding: PaddingValues) {
         item {
             MvCard {
                 Field(d.location, { d.location = it }, "Lieu", placeholder = "Adresse, cabinet, salle…")
+                Spacer(Modifier.height(8.dp))
+                // Départ : pour le temps de trajet (vide = départ habituel des Réglages)
+                val home = app.prefs.homeAddress
+                Field(
+                    d.departure, { d.departure = it }, "Départ (temps de trajet)", placeholder = "Ville ou adresse de départ",
+                    supporting = if (d.departure.isBlank()) (if (home.isNotBlank()) "Vide : depuis ${departureLabel(home)} (départ habituel)" else "Facultatif") else null,
+                    trailing = {
+                        IconButton({ d.departure = if (Travel.isHere(d.departure)) "" else Travel.HERE }) {
+                            Icon(Icons.Default.MyLocation, "Partir de ma position", tint = if (Travel.isHere(d.departure)) c.accent else c.textSecondary)
+                        }
+                    },
+                )
+                val from = d.departure.ifBlank { home }
+                if (d.location.isNotBlank() && from.isNotBlank()) {
+                    TripInfo(from, d.location, if (d.allDay) null else d.start, debounceMs = 900) { trip = it }
+                    val t = trip
+                    if (t != null && !d.allDay) {
+                        // Prévenu 15 min avant l'heure de départ (arrondi aux 5 minutes)
+                        val before = (t.minutes + 15 + 4) / 5 * 5
+                        ChipFlow { Chip("Rappel 15 min avant de partir (${Fmt.duration(before.toLong())} avant)", before in d.reminders, { if (before in d.reminders) d.reminders.remove(before) else d.reminders += before }, icon = Icons.Default.NotificationsNone) }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Field(d.notes, { d.notes = it }, "Notes", singleLine = false, minLines = 3)
             }

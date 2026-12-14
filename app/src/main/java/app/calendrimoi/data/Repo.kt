@@ -23,7 +23,39 @@ data class Habit(
     /** Heure la plus fréquente (null si toujours en journée entière). */
     val usualTime: LocalTime?,
     val weekdays: Map<DayOfWeek, Int>,
-)
+) {
+    /** Jour habituel, seulement s'il revient nettement (au moins 3 fois, et 6 fois sur 10). */
+    val usualWeekday: DayOfWeek?
+        get() {
+            val top = weekdays.maxByOrNull { it.value } ?: return null
+            return top.key.takeIf { top.value >= 3 && top.value * 10 >= weekdays.values.sum() * 6 }
+        }
+}
+
+/**
+ * Complète une saisie avec l'habitude [h] : l'heure habituelle si aucune n'est donnée,
+ * et le jour habituel si aucune date n'est donnée. Renvoie aussi ce qui a été ajouté (pour le dire).
+ */
+fun Parsed.withHabit(h: Habit?, now: LocalDateTime): Pair<Parsed, List<String>> {
+    if (h == null) return this to emptyList()
+    var p = this
+    val from = ArrayList<String>()
+    val time = p.time ?: h.usualTime?.takeIf { !h.allDay && p.endDate == null }
+    val day = h.usualWeekday
+    if (p.date == null && p.rrule == null && day != null) {
+        var d = now.toLocalDate()
+        // Aujourd'hui seulement si l'heure n'est pas passée
+        while (d.dayOfWeek != day || (d == now.toLocalDate() && time != null && !time.isAfter(now.toLocalTime()))) d = d.plusDays(1)
+        p = p.copy(date = d)
+        from += "le " + Fmt.weekdayName(day)
+    }
+    if (p.time == null && time != null) {
+        // Comme une heure tapée sans date : demain si elle est déjà passée
+        p = p.copy(time = time, date = p.date ?: if (time.isAfter(now.toLocalTime())) null else now.toLocalDate().plusDays(1))
+        from += Fmt.time(time)
+    }
+    return p to from
+}
 
 /**
  * Accès aux données pour l'interface : cache des évènements, occurrences d'une période, suggestions,

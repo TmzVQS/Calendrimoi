@@ -23,6 +23,7 @@ enum class Page(val title: String) {
     BACKUP("Sauvegarde"),
     DISPLAY("Affichage"),
     WIDGETS("Widgets"),
+    TRAVEL("Temps de trajet"),
     UPDATES("Mises à jour"),
     ABOUT("À propos et confidentialité"),
 }

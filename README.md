@@ -36,13 +36,16 @@ Touchez **+** et écrivez votre rendez-vous en français. Calendrimoi souligne c
 | Réunion jeudi 10h @ Salle B | avec le lieu |
 
 Les titres que vous utilisez souvent sont proposés avec leur heure et leur durée habituelles
-(« Dentiste · 9h30 · 1 h »).
+(« Dentiste · 9h30 · 1 h »). Écrivez juste « Dentiste » : l'heure habituelle (et le jour, s'il revient
+toujours le même) est reprise d'office, dans « Ajouter » comme dans « Plus d'options », et « Pas comme
+d'habitude » la retire.
 
 ## Ce que fait l'application
 
 - **Mois, Agenda, Jour** : grille du mois avec les évènements, liste des jours à venir, journée heure par heure (touchez un créneau vide pour y ajouter un rendez-vous).
 - **Évènements complets** : journée entière ou heures, plusieurs jours, répétitions (tous les jours, en semaine, toutes les semaines ou toutes les deux semaines avec choix des jours, tous les mois le 15 ou le 3e mardi, tous les ans, jusqu'à une date), rappels multiples, lieu (ouvre le plan), notes, couleur.
 - Modifier ou supprimer **seulement une date** d'une série, **celle-ci et les suivantes**, ou **toute la série**.
+- **Temps de trajet** : donnez un lieu (« Nice ») et un départ (« Hyères », votre position GPS, ou votre départ habituel des Réglages) ; Calendrimoi indique la durée en voiture hors circulation, la distance, l'heure à laquelle partir, propose un rappel avant de partir, et « Y aller avec mon GPS » ouvre l'appli de votre choix (Waze, Google Maps, OsmAnd, Organic Maps…). Calcul par OpenStreetMap (Nominatim et OSRM), sans identifiant.
 - **Rappels** à l'heure exacte, avec « Rappeler plus tard » dans la notification.
 - **Jours fériés** français, calculés sans Internet.
 - **Recherche** dans les titres, lieux et notes.
@@ -73,7 +76,7 @@ Les calendriers reliés restent utilisables hors ligne : les changements partent
 ## Confidentialité
 
 Pas de compte, pas de publicité, aucune statistique. Vos évènements restent dans le stockage privé de l'appli.
-Internet ne sert qu'à recharger les abonnements que vous avez ajoutés et à vérifier les mises à jour sur GitHub.
+Internet ne sert qu'à recharger les abonnements que vous avez ajoutés, à vérifier les mises à jour sur GitHub et, si vous donnez un départ, à calculer le temps de trajet avec OpenStreetMap (sans identifiant).
 Les agendas reliés passent par Android : Calendrimoi ne voit ni vos mots de passe ni vos comptes.
 
 ## Installation

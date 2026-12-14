@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.IosShare
@@ -53,6 +55,7 @@ import app.calendrimoi.BuildConfig
 import app.calendrimoi.data.Backup
 import app.calendrimoi.data.BackupCrypto
 import app.calendrimoi.data.Fmt
+import app.calendrimoi.net.Travel
 import app.calendrimoi.notify.Reminders
 import app.calendrimoi.update.Updater
 import kotlinx.coroutines.launch
@@ -74,6 +77,8 @@ fun SettingsScreen(padding: PaddingValues) {
                 RowItem("Rappels", if (app.prefs.remindersOn) "Par défaut : ${Fmt.reminder(app.prefs.defaultReminder, false).lowercase()}" else "Désactivés", Icons.Default.Notifications) { nav.push(Route.Sub(Page.REMINDERS)) }
                 RowItem("Affichage", "Thème, jours fériés, numéros de semaine", Icons.Default.Palette) { nav.push(Route.Sub(Page.DISPLAY)) }
                 RowItem("Widgets", "Vos rendez-vous sur l'écran d'accueil", Icons.Default.Widgets) { nav.push(Route.Sub(Page.WIDGETS)) }
+                RowItem("Temps de trajet", app.prefs.homeAddress.ifBlank { null }?.let { "Départ habituel : ${departureLabel(it)}" } ?: "Choisir votre départ habituel",
+                    Icons.Default.DirectionsCar) { nav.push(Route.Sub(Page.TRAVEL)) }
             }
         }
         item {
@@ -94,9 +99,46 @@ fun SubScreen(page: Page, padding: PaddingValues) {
                 Page.BACKUP -> BackupPage()
                 Page.DISPLAY -> DisplayPage()
                 Page.WIDGETS -> WidgetsPage()
+                Page.TRAVEL -> TravelPage()
                 Page.UPDATES -> UpdatesPage()
                 Page.ABOUT -> AboutPage()
             }
+        }
+    }
+}
+
+// ---------- Temps de trajet ----------
+
+@Composable
+private fun TravelPage() {
+    val app = LocalApp.current
+    val c = Palette.colors
+    var home by remember { mutableStateOf(app.prefs.homeAddress) }
+    fun set(v: String) { home = v; app.prefs.homeAddress = v.trim() }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MvCard {
+            Text("D'où partez-vous d'habitude ?", style = MaterialTheme.typography.titleMedium, color = c.text)
+            Spacer(Modifier.height(4.dp))
+            Text("Pour chaque rendez-vous avec un lieu, Calendrimoi dit combien de temps il faut pour y aller en voiture (hors circulation) et à quelle heure partir. " +
+                "Un autre départ peut être choisi dans chaque évènement.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Spacer(Modifier.height(10.dp))
+            Field(home, { set(it) }, "Départ habituel", placeholder = "Ex. : Hyères, ou 12 rue des Lilas, Toulon")
+            Spacer(Modifier.height(8.dp))
+            ChipFlow {
+                Chip(Travel.HERE + " (GPS)", Travel.isHere(home), { set(if (Travel.isHere(home)) "" else Travel.HERE) }, icon = Icons.Default.MyLocation)
+                if (home.isNotBlank()) Chip("Aucun", false, { set("") })
+            }
+        }
+        if (home.isNotBlank()) MvCard {
+            SectionTitle("Essai")
+            var to by remember { mutableStateOf("") }
+            Field(to, { to = it }, "Aller à…", placeholder = "Ex. : Nice")
+            if (to.isNotBlank()) TripInfo(home, to, null, debounceMs = 900, gps = true)
+        }
+        MvCard(color = c.field) {
+            Text("Le départ et le lieu sont envoyés à OpenStreetMap (Nominatim pour trouver l'adresse, OSRM pour l'itinéraire), sans aucun identifiant, " +
+                "seulement quand un rendez-vous a un lieu et un départ. Votre position n'est jamais enregistrée. « Y aller avec mon GPS » ouvre l'appli de votre choix " +
+                "(Waze, Google Maps, OsmAnd, Organic Maps…).", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
     }
 }
@@ -424,7 +466,7 @@ private fun AboutPage() {
         Text("Confidentialité", style = MaterialTheme.typography.titleMedium, color = c.text)
         Text(
             "• Vos évènements restent sur ce téléphone, dans le stockage privé de Calendrimoi. Pas de compte, pas de publicité, aucune statistique.\n" +
-                "• Internet ne sert qu'à recharger les abonnements que vous avez ajoutés (liens iCal) et à vérifier les mises à jour sur GitHub.\n" +
+                "• Internet ne sert qu'à recharger les abonnements que vous avez ajoutés (liens iCal), à vérifier les mises à jour sur GitHub et, si vous donnez un départ, à calculer le temps de trajet avec OpenStreetMap (sans identifiant).\n" +
                 "• Les agendas reliés (Google…) passent par Android : Calendrimoi ne voit ni vos mots de passe ni vos comptes.\n" +
                 "• La sauvegarde est chiffrée (AES-256) par votre mot de passe, qui ne quitte jamais le téléphone.",
             style = MaterialTheme.typography.bodyMedium, color = c.textSecondary,

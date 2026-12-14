@@ -162,7 +162,7 @@ class DeviceCalendars(private val context: Context, private val db: Db) {
             val old = byExt[ext]
             if (old == null) db.save(e)
             else if (!old.dirty) {
-                val n = e.copy(id = old.id, color = e.color ?: old.color, updated = old.updated)
+                val n = e.copy(id = old.id, color = e.color ?: old.color, updated = old.updated, departure = old.departure)
                 if (n != old) db.save(n.copy(updated = System.currentTimeMillis()))
             }
         }

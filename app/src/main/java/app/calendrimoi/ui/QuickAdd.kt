@@ -71,6 +71,7 @@ import app.calendrimoi.data.Fmt
 import app.calendrimoi.data.Habit
 import app.calendrimoi.data.Parsed
 import app.calendrimoi.data.QuickParse
+import app.calendrimoi.data.withHabit
 import java.time.LocalDateTime
 
 /** Souligne dans le champ ce qui a été compris (date, heure, répétition…). */
@@ -98,17 +99,26 @@ data class Proposal(
     val habit: Habit?,
     /** Ce qui vient des habitudes (pour le dire). */
     val fromHabit: List<String>,
+    /** Jour ou heure pris dans les habitudes (« comme d'habitude »), ou qui le seraient si [useHabit] était vrai. */
+    val predicted: List<String> = emptyList(),
 )
 
-fun propose(app: app.calendrimoi.CalendrimoiApp, text: String, req: QuickAddRequest, chosenCal: Long?, now: LocalDateTime = LocalDateTime.now()): Proposal {
+fun propose(
+    app: app.calendrimoi.CalendrimoiApp, text: String, req: QuickAddRequest, chosenCal: Long?, now: LocalDateTime = LocalDateTime.now(),
+    useHabit: Boolean = true,
+): Proposal {
     var p = QuickParse.parse(text, now)
     // Ouvert depuis un jour ou une heure : c'est la valeur par défaut
     if (p.date == null && req.day != null) p = p.copy(date = req.day)
     if (p.time == null && req.time != null && p.date == req.day) p = p.copy(time = req.time)
     val habit = app.repo.habitFor(p.title)
+    // Jour et heure habituels quand rien n'est précisé (les mêmes pour « Ajouter » et « Plus d'options »)
+    val (habitual, predicted) = p.withHabit(habit, now)
+    if (useHabit) p = habitual
     val cals = app.repo.calendars().filter { it.canEdit }
     val cal = cals.firstOrNull { it.id == chosenCal } ?: habit?.let { h -> cals.firstOrNull { it.id == h.calendarId } } ?: app.repo.defaultCalendar()
     val from = ArrayList<String>()
+    if (useHabit) from += predicted
     val habitDuration = habit?.durationMin?.takeIf { it > 0 && p.time != null && p.durationMin == null && p.endTime == null }
     if (habitDuration != null && habitDuration != app.prefs.defaultDuration) from += Fmt.duration(habitDuration.toLong())
     val (start, end) = p.range(now, habitDuration ?: app.prefs.defaultDuration)
@@ -117,7 +127,7 @@ fun propose(app: app.calendrimoi.CalendrimoiApp, text: String, req: QuickAddRequ
     val reminders = p.reminderMin?.let { listOf(it) }
         ?: habit?.reminders?.takeIf { habit.allDay == allDay }
         ?: if (allDay) listOfNotNull(app.prefs.defaultReminderAllDay.takeIf { it > -100000 }) else listOfNotNull(app.prefs.defaultReminder.takeIf { it >= 0 })
-    return Proposal(p, p.title, cal, start, end, allDay, reminders, location, habit, from)
+    return Proposal(p, p.title, cal, start, end, allDay, reminders, location, habit, from, predicted)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,11 +139,14 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var field by remember { mutableStateOf(TextFieldValue(req.text, TextRange(req.text.length))) }
     var chosenCal by remember { mutableStateOf<Long?>(null) }
+    var useHabit by remember { mutableStateOf(true) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     val now = remember { LocalDateTime.now() }
-    val prop = remember(field.text, chosenCal, app.repo.version.value) { propose(app, field.text, req, chosenCal, now) }
+    val prop = remember(field.text, chosenCal, useHabit, app.repo.version.value) { propose(app, field.text, req, chosenCal, now, useHabit) }
+    // Autre titre : on repart avec ses habitudes
+    LaunchedEffect(prop.habit?.title) { useHabit = true }
     val suggestions = remember(prop.parsed, app.repo.version.value) { app.repo.suggest(prop.parsed, now) }
     val cals = remember(app.repo.version.value) { app.repo.calendars().filter { it.canEdit } }
 
@@ -206,11 +219,13 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
                 }
             }
 
-            // L'heure habituelle de cet évènement
-            val habit = prop.habit
-            if (habit != null && habit.usualTime != null && !habit.allDay && prop.parsed.time == null && prop.parsed.date != null) {
+            // Jour et heure habituels : appliqués d'office, on peut les retirer
+            if (prop.predicted.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                SuggestionChip("À ${Fmt.time(habit.usualTime)}, comme d'habitude", null) { setText(field.text.trimEnd() + " à ${Fmt.time(habit.usualTime)}") }
+                // « le mardi à 9h30 », « à 9h30 »
+                val what = prop.predicted.joinToString(" ") { if (it.first().isDigit()) "à $it" else it }
+                if (useHabit) SuggestionChip("Pas comme d'habitude", "Retirer : $what") { useHabit = false }
+                else SuggestionChip("Comme d'habitude", what.replaceFirstChar { it.uppercase() }) { useHabit = true }
             }
 
             Spacer(Modifier.height(14.dp))

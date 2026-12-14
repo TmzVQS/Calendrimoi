@@ -70,6 +70,8 @@ data class Event(
     val updated: Long = System.currentTimeMillis(),
     /** Couleur propre (sinon celle du calendrier). */
     val color: Int? = null,
+    /** Lieu de départ, pour estimer le temps de trajet jusqu'à [location] (propre à Calendrimoi). */
+    val departure: String = "",
 ) {
     val duration: Duration get() = Duration.between(start, end).let { if (it.isNegative) Duration.ZERO else it }
     val recurring: Boolean get() = rrule.isNotBlank()

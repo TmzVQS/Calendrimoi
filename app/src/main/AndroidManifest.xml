@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Agendas des comptes du téléphone (Google, DAVx5…) : seulement si vous les reliez -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Facultatif : « Ma position » comme départ pour le temps de trajet -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Sauvegarde dans Téléchargements sur Android 9 -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

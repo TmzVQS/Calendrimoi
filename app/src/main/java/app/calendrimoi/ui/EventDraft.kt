@@ -27,6 +27,7 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
     val id: Long = original?.id ?: 0L
     var title by mutableStateOf(original?.title.orEmpty())
     var location by mutableStateOf(original?.location.orEmpty())
+    var departure by mutableStateOf(original?.departure.orEmpty())
     var notes by mutableStateOf(original?.notes.orEmpty())
     var allDay by mutableStateOf(original?.allDay ?: false)
     var calendarId by mutableStateOf(original?.calendarId ?: 0L)
@@ -112,7 +113,7 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
     fun build(): Event {
         val base = original ?: Event(calendarId = calendarId, title = "", start = start, end = end)
         return base.copy(
-            calendarId = calendarId, title = title.trim(), location = location.trim(), notes = notes.trim(), allDay = allDay,
+            calendarId = calendarId, title = title.trim(), location = location.trim(), departure = departure.trim(), notes = notes.trim(), allDay = allDay,
             start = start, end = end, rrule = if (occurrenceDay != null) "" else rule(),
             exdates = if (occurrenceDay != null) emptySet() else base.exdates.filter { it >= start.toLocalDate() }.toSet(),
             reminders = reminders.distinct().sorted(), color = color,
@@ -135,7 +136,7 @@ class EventDraft(val original: Event?, val occurrenceDay: LocalDate? = null) {
 
         fun fromEvent(e: Event, rrule: String, calendarId: Long): EventDraft = EventDraft(null).apply {
             this.calendarId = calendarId
-            title = e.title; location = e.location; notes = e.notes; allDay = e.allDay
+            title = e.title; location = e.location; departure = e.departure; notes = e.notes; allDay = e.allDay
             startDate = e.start.toLocalDate(); startTime = e.start.toLocalTime()
             if (e.allDay) { endDate = e.end.toLocalDate().minusDays(1).coerceAtLeast(startDate); endTime = startTime.plusHours(1) }
             else { endDate = e.end.toLocalDate(); endTime = e.end.toLocalTime() }

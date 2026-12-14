@@ -41,6 +41,9 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Dernier rappel envoyé (heure du déclenchement, ms) : pour ne pas le renvoyer. */
     var lastReminderFired by long("last_reminder_fired", 0L)
 
+    /** Départ habituel pour le temps de trajet (adresse, ville, ou « Ma position »). */
+    var homeAddress by string("home_address")
+
     // --- Mises à jour ---
     var autoCheckUpdates by bool("auto_updates", true)
 
@@ -56,7 +59,7 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Réglages repris dans une sauvegarde. */
     private val portable = listOf(
         "theme", "default_duration", "default_reminder", "default_reminder_all_day", "holidays", "week_numbers", "start_tab",
-        "reminders_on", "snooze_min", "remind_linked", "auto_updates",
+        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address",
     )
 
     fun exportJson(): JSONObject {
