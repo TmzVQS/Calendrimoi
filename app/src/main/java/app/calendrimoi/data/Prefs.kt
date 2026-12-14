@@ -52,6 +52,11 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Façon de se déplacer par défaut : « car », « bike », « foot ». */
     var travelMode by string("travel_mode")
 
+    /** Alerte « Il est l'heure de partir » pour les rendez-vous qui ont un lieu. */
+    var leaveAlert by bool("leave_alert", true)
+    /** Trajets calculés pour ces alertes (JSON, recalculé : pas dans les réglages portables). */
+    var leaveTrips by string("leave_trips")
+
     private var computersRaw by string("ordinateurs")
     /** Changements de chaque ordinateur déjà appliqués (identifiant de l'ordinateur → dernier numéro). Pas dans les réglages portables. */
     var computersApplied: Map<String, Long>
@@ -73,7 +78,7 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Réglages repris dans une sauvegarde. */
     private val portable = listOf(
         "theme", "default_duration", "default_reminder", "default_reminder_all_day", "holidays", "week_numbers", "start_tab",
-        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address", "travel_mode", "default_reminders",
+        "reminders_on", "snooze_min", "remind_linked", "auto_updates", "home_address", "travel_mode", "default_reminders", "leave_alert",
     )
 
     fun exportJson(): JSONObject {

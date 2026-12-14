@@ -16,7 +16,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-enum class Tab(val label: String) { MONTH("Mois"), AGENDA("Agenda"), DAY("Jour"), CALENDARS("Calendriers") }
+enum class Tab(val label: String) { MONTH("Mois"), WEEK("Semaine"), DAY("Jour"), AGENDA("Agenda"), CALENDARS("Calendriers") }
 
 enum class Page(val title: String) {
     REMINDERS("Rappels"),
@@ -53,6 +53,8 @@ data class QuickAddRequest(val day: LocalDate? = null, val time: LocalTime? = nu
 /** Navigation : un onglet, une pile d'écrans par-dessus, le jour choisi et la saisie rapide. */
 class Nav {
     var tab by mutableStateOf(Tab.MONTH)
+    /** Onglet Mois : l'année entière (toucher le titre du mois). */
+    var showYear by mutableStateOf(false)
     val stack = mutableStateListOf<Route>()
     /** Jour choisi (commun au mois et au jour). */
     var day by mutableStateOf(LocalDate.now())
@@ -66,7 +68,7 @@ class Nav {
     fun home(t: Tab) { stack.clear(); tab = t }
     fun say(text: String, action: String? = null, onAction: (() -> Unit)? = null) { toast = Toast(text, action, onAction) }
     /** Montre un jour (dans l'onglet Mois, ou Jour si on y est). */
-    fun show(d: LocalDate) { day = d; stack.clear(); if (tab != Tab.DAY) tab = Tab.MONTH }
+    fun show(d: LocalDate) { day = d; stack.clear(); showYear = false; if (tab != Tab.DAY && tab != Tab.WEEK) tab = Tab.MONTH }
 }
 
 data class Toast(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)

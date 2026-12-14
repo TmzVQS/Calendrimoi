@@ -57,6 +57,7 @@ import app.calendrimoi.data.Backup
 import app.calendrimoi.data.BackupCrypto
 import app.calendrimoi.data.Fmt
 import app.calendrimoi.net.Travel
+import app.calendrimoi.notify.Leave
 import app.calendrimoi.notify.Reminders
 import app.calendrimoi.update.Updater
 import kotlinx.coroutines.launch
@@ -135,6 +136,17 @@ private fun TravelPage() {
             Spacer(Modifier.height(6.dp))
             ModeChips(mode) { mode = it; app.prefs.travelMode = it.id }
         }
+        MvCard {
+            val scope = rememberCoroutineScope()
+            var leave by remember { mutableStateOf(app.prefs.leaveAlert) }
+            SwitchRow("« Il est l'heure de partir »",
+                "Une alerte à l'heure où il faut partir pour les rendez-vous qui ont un lieu, avec « Y aller » pour lancer votre GPS. " +
+                    "Le trajet est recalculé dans les heures qui précèdent (depuis le départ de l'évènement, sinon votre départ habituel, sinon votre position).",
+                leave) {
+                leave = it; app.prefs.leaveAlert = it
+                if (it) scope.launch { Leave.refresh(app) } else { app.prefs.leaveTrips = ""; Reminders.reschedule(app) }
+            }
+        }
         if (home.isNotBlank()) MvCard {
             SectionTitle("Essai")
             var to by remember { mutableStateOf("") }
@@ -143,7 +155,7 @@ private fun TravelPage() {
         }
         MvCard(color = c.field) {
             Text("Le départ et le lieu sont envoyés à OpenStreetMap (Photon et Nominatim pour les adresses, OSRM pour l'itinéraire), sans aucun identifiant, " +
-                "seulement quand un rendez-vous a un lieu et un départ. Votre position n'est jamais enregistrée. « Y aller avec mon GPS » ouvre l'appli de votre choix " +
+                "seulement pour les rendez-vous qui ont un lieu (et, avec l'alerte de départ, pour ceux des prochaines 36 heures). Votre position n'est jamais enregistrée. « Y aller avec mon GPS » ouvre l'appli de votre choix " +
                 "(Waze, Google Maps, OsmAnd, Organic Maps…).", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
     }
@@ -381,7 +393,7 @@ private fun DisplayPage() {
         Spacer(Modifier.height(12.dp))
         Text("À l'ouverture", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
         Spacer(Modifier.height(6.dp))
-        ChipFlow { listOf("Mois", "Agenda", "Jour").forEachIndexed { i, l -> Chip(l, startTab == i, { startTab = i; app.prefs.startTab = i }) } }
+        ChipFlow { listOf("Mois", "Agenda", "Jour", "Semaine").forEachIndexed { i, l -> Chip(l, startTab == i, { startTab = i; app.prefs.startTab = i }) } }
         Spacer(Modifier.height(12.dp))
         Text("Durée d'un nouveau rendez-vous", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
         Spacer(Modifier.height(6.dp))

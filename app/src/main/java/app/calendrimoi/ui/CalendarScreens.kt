@@ -74,8 +74,8 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 
-private const val PAGES = 2400
-private const val MID = 1200
+internal const val PAGES = 2400
+internal const val MID = 1200
 
 /** En-tête commun des onglets : titre, aujourd'hui, recherche, réglages. */
 @Composable
@@ -163,7 +163,7 @@ fun MonthScreen(padding: PaddingValues) {
         TabHeader(
             Fmt.monthYear(month.atDay(1)).let { if (month.year == today.year) Fmt.month(month.atDay(1)).replaceFirstChar { c -> c.uppercase() } else it },
             sub = if (month.year != today.year) null else month.year.toString(),
-            onTitle = { nav.day = today },
+            onTitle = { nav.showYear = true },
             showToday = nav.day != today, onToday = { nav.day = today },
         )
         WeekdayLabels(app.prefs.showWeekNumbers)
@@ -308,7 +308,7 @@ fun AgendaScreen(padding: PaddingValues) {
 
 // =================== Jour ===================
 
-private val HOUR: Dp = 60.dp
+internal val HOUR: Dp = 60.dp
 
 @Composable
 fun DayScreen(padding: PaddingValues) {
@@ -438,10 +438,10 @@ private fun DayTimeline(day: LocalDate, padding: PaddingValues) {
     }
 }
 
-private class Block(val occ: Occ, val startMin: Int, val endMin: Int, var col: Int = 0, var cols: Int = 1)
+internal class Block(val occ: Occ, val startMin: Int, val endMin: Int, var col: Int = 0, var cols: Int = 1)
 
 /** Place les évènements du jour en colonnes : ceux qui se chevauchent sont côte à côte. */
-private fun layout(list: List<Occ>, day: LocalDate): List<Block> {
+internal fun layout(list: List<Occ>, day: LocalDate): List<Block> {
     val blocks = list.map { o ->
         val s = if (o.start.toLocalDate() < day) 0 else o.start.hour * 60 + o.start.minute
         val e = if (o.end.toLocalDate() > day) 24 * 60 else o.end.hour * 60 + o.end.minute

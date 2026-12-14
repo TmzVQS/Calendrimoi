@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,11 +146,13 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     val now = remember { LocalDateTime.now() }
-    val prop = remember(field.text, chosenCal, useHabit, app.repo.version.value) { propose(app, field.text, req, chosenCal, now, useHabit) }
+    // Base modifiée : propositions recalculées
+    val version by app.repo.version.collectAsState()
+    val prop = remember(field.text, chosenCal, useHabit, version) { propose(app, field.text, req, chosenCal, now, useHabit) }
     // Autre titre : on repart avec ses habitudes
     LaunchedEffect(prop.habit?.title) { useHabit = true }
-    val suggestions = remember(prop.parsed, app.repo.version.value) { app.repo.suggest(prop.parsed, now) }
-    val cals = remember(app.repo.version.value) { app.repo.calendars().filter { it.canEdit } }
+    val suggestions = remember(prop.parsed, version) { app.repo.suggest(prop.parsed, now) }
+    val cals = remember(version) { app.repo.calendars().filter { it.canEdit } }
 
     fun setText(t: String) { field = TextFieldValue(t, TextRange(t.length)) }
 

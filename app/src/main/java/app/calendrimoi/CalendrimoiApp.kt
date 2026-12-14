@@ -8,6 +8,7 @@ import app.calendrimoi.data.DeviceCalendars
 import app.calendrimoi.data.Prefs
 import app.calendrimoi.data.Repo
 import app.calendrimoi.data.Transfer
+import app.calendrimoi.notify.Leave
 import app.calendrimoi.notify.Reminders
 import app.calendrimoi.update.Updater
 import app.calendrimoi.widget.Widgets
@@ -55,6 +56,7 @@ class CalendrimoiApp : Application() {
             Reminders.reschedule(this@CalendrimoiApp)
             refreshWidgets()
             syncAll(force = false)
+            runCatching { Leave.refresh(this@CalendrimoiApp) }
         }
         scope.launch { if (prefs.autoCheckUpdates) updater.check() }
     }
@@ -66,6 +68,9 @@ class CalendrimoiApp : Application() {
             delay(250)
             Reminders.reschedule(this@CalendrimoiApp)
             refreshWidgets()
+            // Un lieu ajouté ou changé : son heure de départ (réseau, regroupé)
+            delay(2000)
+            runCatching { Leave.refresh(this@CalendrimoiApp) }
         }
         backup.schedule()
         val linked = calendarIds.mapNotNull { repo.calendar(it) }.filter { it.kind == CalKind.DEVICE }

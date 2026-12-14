@@ -27,8 +27,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
-/** Un rappel à envoyer : l'occurrence et l'heure du rappel. */
-data class Due(val occ: Occ, val at: LocalDateTime, val minutes: Int)
+/** Un rappel à envoyer : l'occurrence et l'heure du rappel ([leave] : « il est l'heure de partir », [minutes] de trajet). */
+data class Due(val occ: Occ, val at: LocalDateTime, val minutes: Int, val leave: Boolean = false)
 
 object Reminders {
     const val CHANNEL = "rappels"
@@ -61,6 +61,7 @@ object Reminders {
                 if (at > after && at <= horizon) out += Due(o, at, m)
             }
         }
+        out += Leave.dueList(app, after, horizon)
         return out.sortedBy { it.at }
     }
 
@@ -98,7 +99,8 @@ object Reminders {
             ?.coerceAtLeast(now.minusHours(2)) ?: now.minusMinutes(10)
         val due = dueList(app, since).filter { it.at <= now.plusSeconds(30) }
         // Plusieurs rappels du même évènement à la fois : un seul
-        for (d in due.distinctBy { it.occ.key }) notify(context, d.occ)
+        for (d in due.filter { !it.leave }.distinctBy { it.occ.key }) notify(context, d.occ)
+        for (d in due.filter { it.leave }) Leave.notify(context, d)
         app.prefs.lastReminderFired = System.currentTimeMillis() + 30_000
         reschedule(context)
     }
@@ -144,6 +146,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val app = applicationContext as CalendrimoiApp
         app.syncAll(force = false)
+        // Heures de départ des prochains rendez-vous (réseau)
+        runCatching { Leave.refresh(app) }
         Reminders.reschedule(applicationContext)
         app.refreshWidgets()
         return Result.success()

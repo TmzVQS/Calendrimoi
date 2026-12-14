@@ -45,10 +45,11 @@ d'habitude » la retire.
 
 ## Ce que fait l'application
 
-- **Mois, Agenda, Jour** : grille du mois avec les évènements, liste des jours à venir, journée heure par heure (touchez un créneau vide pour y ajouter un rendez-vous).
+- **Année, Mois, Semaine, Jour, Agenda** : l'année entière d'un coup d'œil (touchez le titre du mois ; les jours chargés sont marqués), grille du mois avec les évènements, semaine heure par heure sur 7 colonnes, journée heure par heure (touchez un créneau vide pour y ajouter un rendez-vous), liste des jours à venir.
 - **Évènements complets** : journée entière ou heures, plusieurs jours, répétitions (tous les jours, en semaine, toutes les semaines ou toutes les deux semaines avec choix des jours, tous les mois le 15 ou le 3e mardi, tous les ans, jusqu'à une date), rappels multiples, lieu (ouvre le plan), notes, couleur.
 - Modifier ou supprimer **seulement une date** d'une série, **celle-ci et les suivantes**, ou **toute la série**.
 - **Temps de trajet** : donnez un lieu (« Nice ») et un départ (« Hyères », votre position GPS, ou votre départ habituel des Réglages) ; Calendrimoi indique la durée en voiture (hors circulation), à vélo ou à pied, la distance, l'heure à laquelle partir, propose un rappel avant de partir, et « Y aller avec mon GPS » ouvre l'appli de votre choix (Waze, Google Maps, OsmAnd, Organic Maps…). En tapant une adresse, les rues du même nom les plus proches sont proposées avec leur code postal et leur ville. Calcul par OpenStreetMap (Photon, Nominatim et OSRM), sans identifiant.
+- **« Il est l'heure de partir »** : pour les rendez-vous qui ont un lieu, une alerte à l'heure où il faut partir (trajet recalculé dans les heures qui précèdent), avec « Y aller » pour lancer votre GPS. Réglages › Temps de trajet.
 - **Rappels d'un geste** : 15 min, 30 min, 1 h, 1 jour, 2 jours avant (plusieurs à la fois), et autant de rappels par défaut que vous voulez.
 - Dans « Plus d'options », un titre comme « Garage mercredi 8h30 à Toulon » est compris lui aussi.
 - **Rappels** à l'heure exacte, avec « Rappeler plus tard » dans la notification.

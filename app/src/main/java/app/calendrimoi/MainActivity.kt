@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarViewDay
+import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -65,6 +66,8 @@ import app.calendrimoi.ui.ImportUri
 import app.calendrimoi.ui.LocalApp
 import app.calendrimoi.ui.LocalNav
 import app.calendrimoi.ui.MonthScreen
+import app.calendrimoi.ui.WeekScreen
+import app.calendrimoi.ui.YearScreen
 import app.calendrimoi.ui.Nav
 import app.calendrimoi.ui.Onboarding
 import app.calendrimoi.ui.Palette
@@ -91,7 +94,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as CalendrimoiApp
-        nav.tab = when (app.prefs.startTab) { 1 -> Tab.AGENDA; 2 -> Tab.DAY; else -> Tab.MONTH }
+        nav.tab = when (app.prefs.startTab) { 1 -> Tab.AGENDA; 2 -> Tab.DAY; 3 -> Tab.WEEK; else -> Tab.MONTH }
         if (savedInstanceState == null) handle(intent)
         setContent {
             val theme by app.prefs.theme.collectAsState()
@@ -135,7 +138,7 @@ class MainActivity : ComponentActivity() {
             eventId != 0L && start != null -> { nav.stack.clear(); nav.day = start.toLocalDate(); nav.push(Route.EventView(eventId, start)) }
             day != null -> { nav.stack.clear(); nav.day = day; nav.tab = Tab.DAY }
             i.action == Intent.ACTION_VIEW && i.data != null && i.data?.scheme != "calendrimoi" -> incomingIcs = i.data
-            i.action == Intent.ACTION_SEND -> (i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))?.let { incomingIcs = it }
+            i.action == Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { incomingIcs = it }
         }
         i.removeExtra(EXTRA_EVENT); i.removeExtra(EXTRA_QUICK_ADD); i.removeExtra(EXTRA_DAY)
     }
@@ -169,7 +172,7 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
 
     val top = nav.stack.lastOrNull()
     BackHandler(enabled = top != null) { nav.pop() }
-    BackHandler(enabled = top == null && nav.tab != Tab.MONTH) { nav.tab = Tab.MONTH }
+    BackHandler(enabled = top == null && (nav.tab != Tab.MONTH || nav.showYear)) { if (nav.showYear) nav.showYear = false else nav.tab = Tab.MONTH }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(nav.toast) {
         val t = nav.toast ?: return@LaunchedEffect
@@ -192,7 +195,7 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
         },
         floatingActionButton = {
             if (top == null) FloatingActionButton(
-                onClick = { nav.quickAdd = QuickAddRequest(day = if (nav.tab == Tab.MONTH || nav.tab == Tab.DAY) nav.day.takeIf { it != LocalDate.now() } else null) },
+                onClick = { nav.quickAdd = QuickAddRequest(day = if (nav.tab == Tab.MONTH || nav.tab == Tab.DAY || nav.tab == Tab.WEEK) nav.day.takeIf { it != LocalDate.now() } else null) },
                 containerColor = c.accent, contentColor = c.onAccent,
             ) { Icon(Icons.Default.Add, "Nouvel évènement") }
         },
@@ -202,12 +205,13 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = nav.tab == t,
-                            onClick = { nav.tab = t },
+                            onClick = { if (t == Tab.MONTH && nav.tab == Tab.MONTH) nav.showYear = false; nav.tab = t },
                             icon = {
                                 Icon(when (t) {
                                     Tab.MONTH -> Icons.Default.CalendarMonth
                                     Tab.AGENDA -> Icons.Default.ViewAgenda
                                     Tab.DAY -> Icons.Default.CalendarViewDay
+                                    Tab.WEEK -> Icons.Default.CalendarViewWeek
                                     Tab.CALENDARS -> Icons.Default.Layers
                                 }, null)
                             },
@@ -227,7 +231,8 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
                 val sub = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
                 val tab = Modifier.fillMaxSize().statusBarsPadding()
                 when (screen) {
-                    Tab.MONTH -> Box(tab) { MonthScreen(padding) }
+                    Tab.MONTH -> Box(tab) { if (nav.showYear) YearScreen(padding) else MonthScreen(padding) }
+                    Tab.WEEK -> Box(tab) { WeekScreen(padding) }
                     Tab.AGENDA -> Box(tab) { AgendaScreen(padding) }
                     Tab.DAY -> Box(tab) { DayScreen(padding) }
                     Tab.CALENDARS -> Box(tab) { CalendarsScreen(padding) }
