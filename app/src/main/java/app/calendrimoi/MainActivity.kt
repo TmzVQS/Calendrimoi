@@ -135,6 +135,8 @@ class MainActivity : ComponentActivity() {
         val day = if (i.hasExtra(EXTRA_DAY)) LocalDate.ofEpochDay(i.getLongExtra(EXTRA_DAY, 0)) else null
         when {
             i.getBooleanExtra(EXTRA_QUICK_ADD, false) -> { nav.stack.clear(); day?.let { nav.day = it }; nav.quickAdd = QuickAddRequest(day = day) }
+            // Jour férié (identifiant négatif, pas dans la base) : sa journée
+            eventId < 0L && start != null -> { nav.stack.clear(); nav.day = start.toLocalDate(); nav.tab = Tab.DAY }
             eventId != 0L && start != null -> { nav.stack.clear(); nav.day = start.toLocalDate(); nav.push(Route.EventView(eventId, start)) }
             day != null -> { nav.stack.clear(); nav.day = day; nav.tab = Tab.DAY }
             i.action == Intent.ACTION_VIEW && i.data != null && i.data?.scheme != "calendrimoi" -> incomingIcs = i.data

@@ -101,7 +101,8 @@ private fun openApp(context: Context, extra: (Intent) -> Unit = {}, key: String 
     return actionStartActivity(i)
 }
 
-private fun openOcc(context: Context, o: Occ) = openApp(context, { it.putExtra(MainActivity.EXTRA_EVENT, o.event.id).putExtra(MainActivity.EXTRA_START, o.start.toString()) }, "occ/${o.key}")
+/** Un évènement : sa fiche. Un jour férié (pas d'évènement derrière) : la journée. */
+private fun openOcc(context: Context, o: Occ) = if (o.cal.id == -1L) openDay(context, o.start.toLocalDate()) else openApp(context, { it.putExtra(MainActivity.EXTRA_EVENT, o.event.id).putExtra(MainActivity.EXTRA_START, o.start.toString()) }, "occ/${o.key}")
 private fun openDay(context: Context, d: LocalDate) = openApp(context, { it.putExtra(MainActivity.EXTRA_DAY, d.toEpochDay()) }, "day/$d")
 private fun quickAdd(context: Context, d: LocalDate? = null) = openApp(context, { i -> i.putExtra(MainActivity.EXTRA_QUICK_ADD, true); d?.let { i.putExtra(MainActivity.EXTRA_DAY, it.toEpochDay()) } }, "add/${d ?: ""}")
 
