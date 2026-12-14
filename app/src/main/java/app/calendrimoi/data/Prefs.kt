@@ -52,6 +52,12 @@ class Prefs(context: Context, name: String = "calendrimoi") {
     /** Façon de se déplacer par défaut : « car », « bike », « foot ». */
     var travelMode by string("travel_mode")
 
+    private var computersRaw by string("ordinateurs")
+    /** Changements de chaque ordinateur déjà appliqués (identifiant de l'ordinateur → dernier numéro). Pas dans les réglages portables. */
+    var computersApplied: Map<String, Long>
+        get() = runCatching { JSONObject(computersRaw.ifEmpty { "{}" }).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }.getOrDefault(emptyMap())
+        set(v) { computersRaw = JSONObject(v).toString() }
+
     // --- Mises à jour ---
     var autoCheckUpdates by bool("auto_updates", true)
 

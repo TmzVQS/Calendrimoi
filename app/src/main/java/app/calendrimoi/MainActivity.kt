@@ -1,5 +1,6 @@
 package app.calendrimoi
 
+import app.calendrimoi.data.PcSync
 import app.calendrimoi.ui.FitLabel
 import android.content.Intent
 import android.net.Uri
@@ -108,6 +109,8 @@ class MainActivity : ComponentActivity() {
         app.updater.onAppVisible()
         // Au retour dans l'appli : agendas liés et abonnements à jour
         app.scope.launch { app.syncAll(force = false) }
+        // DomoTech : rapporte tout de suite les rendez-vous ajoutés sur l'ordinateur
+        PcSync.notifyDomoTech(this)
     }
 
     override fun onStop() {

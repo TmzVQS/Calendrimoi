@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <queries>
+        <!-- DomoTech : envoie la sauvegarde à l'ordinateur et rapporte les rendez-vous ajoutés là-bas -->
+        <package android:name="app.entrepot" />
+        <package android:name="app.entrepot.debug" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
@@ -98,6 +101,11 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
+        </receiver>
+
+        <!-- Rendez-vous ajoutés sur l'ordinateur (DomoTech), chiffrés avec le mot de passe de sauvegarde -->
+        <receiver android:name=".data.PcSync$Receiver" android:exported="true">
+            <intent-filter><action android:name="app.calendrimoi.MODIFS_ORDINATEUR" /></intent-filter>
         </receiver>
 
         <receiver

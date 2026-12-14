@@ -151,6 +151,8 @@ class Backup(
             .put("format", FORMAT).put("app", BuildConfig.VERSION_NAME).put("created", System.currentTimeMillis())
             .put("prefs", prefs.exportJson()).put("defaultCalendar", prefs.defaultCalendar)
             .put("data", db.toJson())
+            // Pour DomoTech sur l'ordinateur : ses changements déjà appliqués ici
+            .put("ordinateurs", JSONObject(prefs.computersApplied))
         return BackupCrypto.gzip(o.toString().toByteArray())
     }
 
@@ -174,6 +176,8 @@ class Backup(
                 val bytes = build()
                 val where = write(bytes)
                 prefs.backupLast = System.currentTimeMillis(); prefs.backupWhere = where; prefs.backupError = ""
+                // DomoTech l'envoie tout de suite à l'ordinateur (s'il est installé)
+                PcSync.notifyDomoTech(context)
                 true
             } catch (t: Throwable) {
                 Log.w(TAG, "sauvegarde", t)

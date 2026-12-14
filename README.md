@@ -78,6 +78,10 @@ Les calendriers reliés restent utilisables hors ligne : les changements partent
 - Après une réinstallation : « J'ai déjà une sauvegarde » au premier lancement, le mot de passe, et tout revient. Le même fichier continue ensuite d'être mis à jour.
 - Vous pouvez choisir un autre emplacement ou envoyer une copie (Proton Drive, e-mail…).
 
+## Sur l'ordinateur
+
+Avec [DomoTech](https://github.com/TmzVQS/DomoTech) (Mac, Windows, Linux), votre agenda s'affiche aussi sur l'ordinateur (mois, jour, à venir), et vous pouvez y **ajouter, modifier ou supprimer des rendez-vous** : ils arrivent dans Calendrimoi au prochain passage de DomoTech sur le Wi-Fi de la maison. Tout reste chiffré avec votre mot de passe de sauvegarde, sans compte ni cloud. Si vous modifiez le même rendez-vous sur le téléphone entre-temps, c'est la version du téléphone qui est gardée.
+
 ## Confidentialité
 
 Pas de compte, pas de publicité, aucune statistique. Vos évènements restent dans le stockage privé de l'appli.
