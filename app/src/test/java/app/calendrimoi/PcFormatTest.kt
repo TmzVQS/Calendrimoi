@@ -22,7 +22,9 @@ class PcFormatTest {
         val enc = BackupCrypto.encrypt(BackupCrypto.gzip(snapshot.toByteArray()), "test-calendrier".toCharArray(), 1000)
         // Relu ici d'abord
         assertEquals(snapshot, String(BackupCrypto.gunzip(BackupCrypto.decrypt(enc, "test-calendrier".toCharArray()))))
-        if (testdata.isDirectory) File(testdata, "calendrimoi-essai.sauvegarde").writeBytes(enc)
+        // Écrit une fois (relu par les tests de DomoTech) : ne change pas à chaque essai
+        val f = File(testdata, "calendrimoi-essai.sauvegarde")
+        if (testdata.isDirectory && !f.exists()) f.writeBytes(enc)
     }
 
     @Test fun changementsDeLOrdinateur() {
