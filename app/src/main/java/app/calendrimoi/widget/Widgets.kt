@@ -1,5 +1,6 @@
 package app.calendrimoi.widget
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -418,6 +419,8 @@ class TodayWidgetReceiver : OneShotReceiver() { override val glanceAppWidget: Gl
 
 /** Récepteur commun : Android demande un dessin (pose, redimensionnement…) → dessin en une fois, sans session. */
 abstract class OneShotReceiver : GlanceAppWidgetReceiver() {
+    // Sans super : celui de Glance ouvrirait justement la session qui tient le téléphone éveillé
+    @SuppressLint("MissingSuperCall")
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = draw(context, appWidgetIds)
 
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) =
