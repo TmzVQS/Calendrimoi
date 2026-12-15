@@ -93,6 +93,7 @@ class CalendrimoiApp : Application() {
      */
     suspend fun syncAll(force: Boolean): Int = syncMutex.withLock {
         withContext(Dispatchers.IO) {
+            val before = fingerprint()
             var errors = 0
             for (c in db.calendars()) when (c.kind) {
                 CalKind.DEVICE -> if (!device.sync(c)) errors++
@@ -100,14 +101,21 @@ class CalendrimoiApp : Application() {
                 CalKind.LOCAL -> Unit
             }
             repo.changed(notify = false)
-            backup.schedule()
-            Reminders.reschedule(this@CalendrimoiApp)
-            refreshWidgets()
+            // Rien de nouveau (cas le plus courant, à chaque ouverture) : ni rappels à reprogrammer, ni widgets à redessiner
+            if (fingerprint() != before) {
+                backup.schedule()
+                Reminders.reschedule(this@CalendrimoiApp)
+                refreshWidgets()
+            }
             errors
         }
     }
 
+    /** Contenu des calendriers et évènements (sans les dates de synchronisation), pour savoir si quelque chose a changé. */
+    private fun fingerprint(): Int = 31 * repo.events().hashCode() + repo.calendars().map { it.copy(lastSync = 0, syncError = "") }.hashCode()
+
+    /** Redessine les widgets posés (aucun travail s'il n'y en a pas). */
     suspend fun refreshWidgets() {
-        runCatching { Widgets.updateAll(this) }
+        runCatching { if (Widgets.any(this)) Widgets.updateAll(this) }
     }
 }
