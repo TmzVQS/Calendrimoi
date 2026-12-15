@@ -22,7 +22,14 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
+import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.runComposition
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Bundle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -79,10 +86,27 @@ object Widgets {
 
     suspend fun updateAll(context: Context) {
         tick.value = tick.value + 1
-        NextWidget().updateAll(context)
-        AgendaWidget().updateAll(context)
-        MonthWidget().updateAll(context)
-        TodayWidget().updateAll(context)
+        render(context, NextWidget(), NextWidgetReceiver::class.java)
+        render(context, AgendaWidget(), AgendaWidgetReceiver::class.java)
+        render(context, MonthWidget(), MonthWidgetReceiver::class.java)
+        render(context, TodayWidget(), TodayWidgetReceiver::class.java)
+    }
+
+    /**
+     * Dessine les widgets en une fois et s'arrête. La mise à jour habituelle de Glance garde une « session »
+     * ouverte ~45 s après chaque dessin (téléphone tenu éveillé) : mesuré à 10 min d'éveil sur 7 h de batterie.
+     * Les widgets n'ont que des boutons qui ouvrent l'appli : aucune session n'est utile.
+     */
+    @OptIn(ExperimentalGlanceApi::class)
+    suspend fun render(context: Context, widget: GlanceAppWidget, receiver: Class<*>, only: IntArray? = null) {
+        val mgr = AppWidgetManager.getInstance(context)
+        val glance = GlanceAppWidgetManager(context)
+        for (id in only ?: mgr.getAppWidgetIds(ComponentName(context, receiver))) {
+            runCatching {
+                val views = widget.runComposition(context, glance.getGlanceIdBy(id), mgr.getAppWidgetOptions(id)).first()
+                mgr.updateAppWidget(id, views)
+            }
+        }
     }
 
     /** Y a-t-il au moins un widget posé ? */
@@ -215,7 +239,7 @@ private fun NextContent(context: Context, items: List<Occ>) {
     }
 }
 
-class NextWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextWidget() }
+class NextWidgetReceiver : OneShotReceiver() { override val glanceAppWidget: GlanceAppWidget = NextWidget() }
 
 // ---------- Agenda (4×2 et plus, défile) ----------
 
@@ -267,7 +291,7 @@ private fun AgendaContent(context: Context, items: List<Occ>) {
     }
 }
 
-class AgendaWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = AgendaWidget() }
+class AgendaWidgetReceiver : OneShotReceiver() { override val glanceAppWidget: GlanceAppWidget = AgendaWidget() }
 
 // ---------- Mois (4×4) ----------
 
@@ -342,7 +366,7 @@ private fun MonthContent(context: Context, today: LocalDate, first: LocalDate, d
     }
 }
 
-class MonthWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = MonthWidget() }
+class MonthWidgetReceiver : OneShotReceiver() { override val glanceAppWidget: GlanceAppWidget = MonthWidget() }
 
 // ---------- Aujourd'hui (bandeau 4×1) ----------
 
@@ -389,5 +413,20 @@ private fun TodayContent(context: Context, now: LocalDateTime, today: List<Occ>,
     }
 }
 
-class TodayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
+class TodayWidgetReceiver : OneShotReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
 
+
+/** Récepteur commun : Android demande un dessin (pose, redimensionnement…) → dessin en une fois, sans session. */
+abstract class OneShotReceiver : GlanceAppWidgetReceiver() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = draw(context, appWidgetIds)
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) =
+        draw(context, intArrayOf(appWidgetId))
+
+    private fun draw(context: Context, ids: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try { Widgets.render(context.applicationContext, glanceAppWidget, javaClass, ids) } finally { pending.finish() }
+        }
+    }
+}
