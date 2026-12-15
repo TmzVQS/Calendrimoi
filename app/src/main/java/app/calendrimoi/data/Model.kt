@@ -191,9 +191,11 @@ object Fmt {
             in 14..60 -> "Dans ${days / 7} semaines"
             else -> "Dans ${ChronoUnit.MONTHS.between(now.toLocalDate().withDayOfMonth(1), start.toLocalDate().withDayOfMonth(1))} mois"
         }
-        val min = ChronoUnit.MINUTES.between(now, start)
+        // Arrondi au-dessus : à 4 min 57 s du début, on lit « Dans 5 min » (le rappel « 5 min avant » part juste après l'heure pile)
+        val sec = ChronoUnit.SECONDS.between(now, start)
+        val min = (sec + 59) / 60
         return when {
-            min < 1 -> "Maintenant"
+            sec < 30 -> "Maintenant"
             min < 60 -> "Dans $min min"
             min % 60 == 0L || min >= 180 -> "Dans ${(min + 30) / 60} h"
             else -> "Dans ${min / 60} h ${"%02d".format(min % 60)}"
