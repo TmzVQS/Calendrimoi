@@ -115,9 +115,14 @@ object Widgets {
     }
 
     /** Y a-t-il au moins un widget posé ? */
-    suspend fun any(context: Context): Boolean {
-        val m = GlanceAppWidgetManager(context)
-        return listOf(NextWidget::class.java, AgendaWidget::class.java, MonthWidget::class.java, TodayWidget::class.java).any { m.getGlanceIds(it).isNotEmpty() }
+    /**
+     * Un widget est-il posé ? On demande à Android : la liste de Glance (getGlanceIds) n'est remplie que par
+     * le onUpdate de Glance, que [OneShotReceiver] n'appelle plus, et restait vide sur un vrai téléphone.
+     */
+    fun any(context: Context): Boolean {
+        val mgr = AppWidgetManager.getInstance(context)
+        return listOf(NextWidgetReceiver::class.java, AgendaWidgetReceiver::class.java, MonthWidgetReceiver::class.java, TodayWidgetReceiver::class.java)
+            .any { mgr.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
     }
 }
 
