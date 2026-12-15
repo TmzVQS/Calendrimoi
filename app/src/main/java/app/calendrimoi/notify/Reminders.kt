@@ -33,8 +33,9 @@ import java.util.concurrent.TimeUnit
 data class Due(val occ: Occ, val at: LocalDateTime, val minutes: Int, val leave: Boolean = false, /** 15 min avant l'heure de départ */ val early: Boolean = false)
 
 object Reminders {
-    // « rappels » (jusqu'à 1.0.15) n'avait pas de vibration ; un canal ne se modifie pas, d'où un nouvel identifiant
-    const val CHANNEL = "rappels_son"
+    // Un canal ne se modifie pas : nouvel identifiant à chaque changement de son/vibration
+    // (« rappels » jusqu'à 1.0.15 sans vibration, « rappels_son » 1.0.16 vibration trop courte pour être sentie)
+    const val CHANNEL = "rappels_v3"
     const val ACTION_FIRE = "app.calendrimoi.FIRE"
     const val ACTION_SNOOZE = "app.calendrimoi.SNOOZE"
     const val ACTION_TICK = "app.calendrimoi.TICK"
@@ -43,14 +44,14 @@ object Reminders {
 
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.deleteNotificationChannel("rappels")
+        for (old in listOf("rappels", "rappels_son")) nm.deleteNotificationChannel(old)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Rappels de rendez-vous", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Avant chaque évènement qui a un rappel"
-            // Son de notification du téléphone (muet en mode silencieux ou vibreur) et vibration courte
+            // Son de notification du téléphone (muet en mode silencieux ou vibreur) et trois vibrations nettes
             setSound(Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 250, 150, 250)
+            vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 500)
         })
     }
 
