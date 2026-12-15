@@ -29,6 +29,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Bundle
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
@@ -87,10 +88,13 @@ object Widgets {
 
     suspend fun updateAll(context: Context) {
         tick.value = tick.value + 1
-        render(context, NextWidget(), NextWidgetReceiver::class.java)
-        render(context, AgendaWidget(), AgendaWidgetReceiver::class.java)
-        render(context, MonthWidget(), MonthWidgetReceiver::class.java)
-        render(context, TodayWidget(), TodayWidgetReceiver::class.java)
+        // Les quatre en même temps : le dernier n'attend plus les trois autres
+        coroutineScope {
+            launch { render(context, NextWidget(), NextWidgetReceiver::class.java) }
+            launch { render(context, AgendaWidget(), AgendaWidgetReceiver::class.java) }
+            launch { render(context, MonthWidget(), MonthWidgetReceiver::class.java) }
+            launch { render(context, TodayWidget(), TodayWidgetReceiver::class.java) }
+        }
     }
 
     /**

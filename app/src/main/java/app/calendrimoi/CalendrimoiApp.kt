@@ -68,9 +68,10 @@ class CalendrimoiApp : Application() {
     private fun onDataChanged(calendarIds: Set<Long>) {
         refreshJob?.cancel()
         refreshJob = scope.launch {
-            delay(250)
-            Reminders.reschedule(this@CalendrimoiApp)
+            // Court regroupement (plusieurs enregistrements d'affilée), puis les widgets d'abord : c'est ce qu'on voit
+            delay(100)
             refreshWidgets()
+            Reminders.reschedule(this@CalendrimoiApp)
             // Un lieu ajouté ou changé : son heure de départ (réseau, regroupé)
             delay(2000)
             runCatching { Leave.refresh(this@CalendrimoiApp) }
