@@ -423,6 +423,7 @@ abstract class OneShotReceiver : GlanceAppWidgetReceiver() {
     @SuppressLint("MissingSuperCall")
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = draw(context, appWidgetIds)
 
+    @SuppressLint("MissingSuperCall")
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) =
         draw(context, intArrayOf(appWidgetId))
 
