@@ -2,7 +2,9 @@ package app.calendrimoi.ui
 
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -261,6 +263,9 @@ private fun YearGrid(year: Int, today: LocalDate, padding: PaddingValues, onMont
     val busy = marks?.first
     val holidays = marks?.second
     val cols = if (LocalConfiguration.current.screenWidthDp >= 600) 4 else 3
+    // Numéros 1 à 31 mesurés une seule fois pour les 12 mois (et non à chaque mois affiché)
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val nums = remember(measurer) { (1..31).map { measurer.measure(it.toString(), TextStyle(fontSize = 8.sp, lineHeight = 9.sp)) } }
     LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -271,7 +276,7 @@ private fun YearGrid(year: Int, today: LocalDate, padding: PaddingValues, onMont
                 Text(Fmt.month(ym.atDay(1)).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall,
                     color = if (isCurrent) c.accent else c.text, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                MiniMonth(ym, today, busy, holidays)
+                MiniMonth(ym, today, busy, holidays, nums)
             }
         }
     }
@@ -282,10 +287,8 @@ private fun YearGrid(year: Int, today: LocalDate, padding: PaddingValues, onMont
  * 36 mois à l'écran restent légers à afficher et à faire défiler.
  */
 @Composable
-private fun MiniMonth(ym: YearMonth, today: LocalDate, busy: Map<LocalDate, Int>?, holidays: Set<LocalDate>?) {
+private fun MiniMonth(ym: YearMonth, today: LocalDate, busy: Map<LocalDate, Int>?, holidays: Set<LocalDate>?, nums: List<TextLayoutResult>) {
     val c = Palette.colors
-    val measurer = rememberTextMeasurer(cacheSize = 64)
-    val style = TextStyle(fontSize = 8.sp, lineHeight = 9.sp)
     val start = ym.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weeks = ((ChronoUnit.DAYS.between(start, ym.atEndOfMonth()) / 7) + 1).toInt()
     Canvas(Modifier.fillMaxWidth().aspectRatio(7f / weeks)) {
@@ -305,7 +308,7 @@ private fun MiniMonth(ym: YearMonth, today: LocalDate, busy: Map<LocalDate, Int>
             }
             if (bg != Color.Transparent) drawCircle(bg, r, center)
             val color = when { isToday -> c.onAccent; holidays?.contains(d) == true -> c.bad; i >= 5 -> c.textSecondary; else -> c.text }
-            val t = measurer.measure(d.dayOfMonth.toString(), style)
+            val t = nums[d.dayOfMonth - 1]
             drawText(t, color, Offset(center.x - t.size.width / 2f, center.y - t.size.height / 2f))
         }
     }
