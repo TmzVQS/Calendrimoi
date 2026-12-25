@@ -175,7 +175,7 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) = SheetColors {
             ) { inner ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.card).border(2.dp, c.accent, RoundedCornerShape(18.dp)).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-                        if (field.text.isEmpty()) Text("Ex. : Dentiste mardi à 9h30 à Nice depuis Hyères", color = c.textSecondary)
+                        if (field.text.isEmpty()) Text("Ex. : Dentiste de Lyon à Paris mardi de 8h à 10h", color = c.textSecondary)
                         inner()
                     }
                     if (field.text.isNotEmpty()) SoftClose("Effacer") { setText("") }

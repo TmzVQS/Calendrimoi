@@ -35,6 +35,7 @@ Touchez **+** et écrivez votre rendez-vous en français. Calendrimoi souligne c
 | Ostéo jeudi en huit · Départ fin janvier · Repas à Noël | les tournures courantes |
 | Réunion jeudi 10h @ Salle B · Réunion à Nice jeudi 9h | avec le lieu |
 | Mariage samedi 15h à Aix-en-Provence depuis Toulon | avec le départ, pour le temps de trajet |
+| Dentiste de Lyon à Paris de 8h à 10h | départ de Lyon, lieu Paris, de 8 h à 10 h |
 | Kiné mardi 18h à Hyères à vélo · … à pied | la façon d'y aller |
 | Rendez-vous vendredi à 15 heures · Rdv 16-12 10h | les heures en lettres, les dates avec un tiret |
 

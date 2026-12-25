@@ -64,7 +64,7 @@ object QuickParse {
     private const val DAYNUM = "(1er|premier|\\d{1,2})"
     /** Petits mots devant une date ou une heure (« le », « pour le », « à », « vers »…), retirés avec elle. */
     private const val PRE = "(?:(?:pour|prevue?|prevus|ce|cet|cette|le|la|l'|a|au|vers|des|en|des le|jusqu'au|avant le)\\s+)*"
-    private const val NUM_WORDS = "(\\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)"
+    private const val NUM_WORDS = "(\\d{1,4}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)"
     /** Heure : « 9h », « 9h30 », « 9 h 30 », « 09:30 », « 14h00 », « 15 heures », « 9 heures 30 ». */
     private const val T = "(\\d{1,2})\\s?(?:heures?|h|:)\\s?(\\d{2})?"
     private const val END = "(?![\\p{L}\\d])"
@@ -95,7 +95,7 @@ object QuickParse {
     /** Mots que l'on retire au bord du titre quand ils restent seuls (« Rendez-vous le » → « Rendez-vous »). */
     private val dangling = setOf(
         "le", "la", "les", "l'", "a", "à", "au", "aux", "pour", "de", "du", "des", "ce", "cet", "cette", "en", "et", "vers", "dès", "prévu", "prevu", "prévue",
-        "jusqu'au", ",", "-", "–", ":", ";", "·",
+        "jusqu'au", "d'", ",", "-", "–", ":", ";", "·",
     )
 
     private class Ctx(val text: String, val folded: String) {
@@ -391,7 +391,11 @@ object QuickParse {
             ctx.find(re("$START(?:ce|cet|cette)?\\s*(matin|apres[- ]midi|aprem|soir|nuit)$END")) { m ->
                 if (date == null && re("^(ce|cet|cette)\\b").containsMatchIn(m.value.trim())) date = today
                 val t = time!!
-                if (m.groupValues[1] != "matin" && m.groupValues[1] != "nuit" && t.hour in 1..11) time = t.plusHours(12)
+                if (m.groupValues[1] != "matin" && m.groupValues[1] != "nuit" && t.hour in 1..11) {
+                    time = t.plusHours(12)
+                    // « de 8h à 10h ce soir » : la fin aussi
+                    endTime = endTime?.let { if (it.hour in 1..11) it.plusHours(12) else it }
+                }
                 true
             }
         }
@@ -422,7 +426,7 @@ object QuickParse {
         // ---- Départ : « depuis Hyères », « au départ de Toulon », « en partant de la gare », « depuis ici »
         var departure = ""
         val fromWords = "(?i:depuis|au d[ée]part d[e']|d[ée]part d[e']|en partant d[e'])"
-        ctx.find(re("$START(?:depuis|au depart de|depart de|en partant de)\\s+(ma position|ici|chez moi|la maison|mon domicile)$END")) { m ->
+        val said = ctx.find(re("$START(?:depuis|au depart de|depart de|en partant de)\\s+(ma position|ici|chez moi|la maison|mon domicile)$END")) { m ->
             departure = if (m.groupValues[1] in setOf("ma position", "ici")) "Ma position" else ""
             true
         } || findRaw(re("(?<![\\p{L}\\d])$fromWords\\s*($NAME)")) { m -> departure = m.groupValues[1].trim(); true } ||
@@ -431,9 +435,32 @@ object QuickParse {
                 departure.isNotEmpty()
             }
 
+        // ---- « de Lyon à Paris », « du Mans au Havre », « de chez moi à Nice » : départ et lieu d'un coup
+        if (!said && location.isEmpty()) {
+            val to = "(à|a|au|aux|jusqu'à|jusqu’à|jusqu'a|jusqu'au|jusqu’au|vers|→|->)"
+            val trip = re("$START(?:${Villes.TRIP})$END").containsMatchIn(ctx.folded)
+            fun refused(m: MatchResult) = ctx.folded.substring(0, m.range.first).trimEnd().takeLastWhile { it.isLetter() } in Villes.notFrom
+            // De chez soi : le départ habituel (vide)
+            ctx.find(re("${START}de\\s+(?:chez moi|la maison|mon domicile)(?=\\s+$to\\s)")) { true } ||
+                ctx.find(re("$START(?:d'ici|de ma position)(?=\\s+$to\\s)")) { departure = "Ma position"; true } ||
+                findRaw(re("(?<![\\p{L}\\d])([Dd]e|[Dd]u|[Dd]['’])\\s*($NAME)\\s+$to\\s+($NAME)")) { m ->
+                    val a = Villes.placeName(m.groupValues[1], m.groupValues[2].trim())
+                    if (refused(m) || !(trip || Villes.isPlace(a))) return@findRaw false
+                    departure = a; location = Villes.placeName(m.groupValues[3], m.groupValues[4].trim()); true
+                } ||
+                // Tout en minuscules : seulement entre deux villes connues
+                ctx.find(re("$START(de|du|d')\\s*${Villes.all}$END\\s+$to\\s+${Villes.all}$END(?!-)")) { m ->
+                    if (refused(m)) return@find false
+                    departure = Villes.placeName(m.groupValues[1], text.substring(m.groups[2]!!.range))
+                    location = Villes.placeName(m.groupValues[3], text.substring(m.groups[4]!!.range)); true
+                }
+        }
+
         // ---- Lieu sans « @ » : « à Nice », « au Cabinet Martin » (un nom avec une majuscule)
-        if (location.isEmpty()) findRaw(re("(?<![\\p{L}\\d])(?:à|a|au|aux|À|A|Au)\\s+($NAME)")) { m ->
-            location = m.groupValues[1].trim(); true
+        if (location.isEmpty()) findRaw(re("(?<![\\p{L}\\d])(à|a|au|aux|À|A|Au)\\s+($NAME)")) { m ->
+            location = Villes.placeName(m.groupValues[1], m.groupValues[2].trim()); true
+        } || ctx.find(re("$START(a|au|aux)\\s+${Villes.sure}$END(?!-)")) { m -> // « à paris » : une ville connue
+            location = Villes.placeName(m.groupValues[1], text.substring(m.groups[2]!!.range)); true
         }
 
         // ---- Façon d'y aller : « à pied », « à vélo », « en voiture » (seulement avec un lieu ou un départ : « Course à pied » reste un titre)

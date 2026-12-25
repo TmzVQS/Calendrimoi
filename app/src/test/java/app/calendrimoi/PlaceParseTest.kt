@@ -55,4 +55,39 @@ class PlaceParseTest {
         val r = p("Rdv 16-12 10h")
         assertEquals(LocalDate.of(2026, 12, 16), r.date); assertEquals("Rdv", r.title)
     }
+
+    /** Mêmes cas que `phrase.rs` de DomoTech (ordinateur) : phrase, titre, départ, lieu. */
+    @Test fun deVilleAVille() {
+        for ((s, title, from, to) in listOf(
+            listOf("Dentiste de Lyon à Paris de 8h à 10h", "Dentiste", "Lyon", "Paris"),
+            listOf("dentiste de lyon à paris de 8h à 10h", "Dentiste", "Lyon", "Paris"),
+            listOf("Dentiste de 8h à 10h de Lyon à Paris", "Dentiste", "Lyon", "Paris"),
+            listOf("Dentiste mardi 8h-10h de La Seyne-sur-Mer à Aix-en-Provence", "Dentiste", "La Seyne-sur-Mer", "Aix-en-Provence"),
+            listOf("rdv d'aix en provence a nice demain 9h", "Rdv", "Aix en Provence", "Nice"),
+            listOf("Réunion du Mans au Havre jeudi 9h", "Réunion", "Le Mans", "Le Havre"),
+            listOf("Réunion de Lyon jusqu'à Paris demain", "Réunion", "Lyon", "Paris"),
+            listOf("Dentiste de Belgentier-sur-Gapeau à Toulon", "Dentiste", "Belgentier-sur-Gapeau", "Toulon"),
+            listOf("Train de Trifouilly à Paris demain 8h", "Train", "Trifouilly", "Paris"),
+            listOf("Dentiste de Lyon à Paris en voiture mardi 9h", "Dentiste", "Lyon", "Paris"),
+            listOf("Dentiste de chez moi à Nice mardi 9h", "Dentiste", "", "Nice"),
+            listOf("dentiste à toulon mardi 9h", "Dentiste", "", "Toulon"),
+            listOf("Anniversaire de Paul à Nice samedi", "Anniversaire de Paul", "", "Nice"),
+            listOf("Anniversaire de Nancy à Paris samedi", "Anniversaire de Nancy", "", "Paris"),
+            listOf("Rendez-vous Gare de Lyon à Paris 9h", "Rendez-vous Gare de Lyon", "", "Paris"),
+            listOf("Appel avec l'équipe de Lyon à Paris 9h", "Appel avec l'équipe de Lyon", "", "Paris"),
+            listOf("cours de piano à domicile mardi 10h", "Cours de piano à domicile", "", ""),
+            listOf("circulation à sens unique mardi", "Circulation à sens unique", "", ""),
+        )) {
+            val r = p(s)
+            assertEquals(s, listOf(title, from, to), listOf(r.title, r.departure, r.location))
+        }
+        val r = p("Dentiste de Lyon à Paris de 8h à 10h")
+        assertEquals(LocalTime.of(8, 0), r.time); assertEquals(LocalTime.of(10, 0), r.endTime)
+        assertEquals("car", p("Dentiste de Lyon à Paris en voiture mardi 9h").travelMode)
+    }
+
+    @Test fun ceSoirPourLaFinAussi() {
+        val r = p("Cinéma de 8h à 10h ce soir")
+        assertEquals(LocalTime.of(20, 0), r.time); assertEquals(LocalTime.of(22, 0), r.endTime)
+    }
 }
