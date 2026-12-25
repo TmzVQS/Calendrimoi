@@ -86,7 +86,12 @@ fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false, first: Boo
     val past = o.end <= now
     // Colonne des heures : plus large avec un gros texte, pour ne pas toucher le trait de couleur
     val hours = 62.dp + 40.dp * (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f)
-    GroupRow(first, last, inset = hours + 32.dp, onClick = if (o.cal.id != -1L) ({ nav.push(Route.EventView(o.event.id, o.start)) }) else null) {
+    GroupRow(first, last, inset = hours + 32.dp, onClick = when {
+        o.cal.id != -1L -> ({ nav.push(Route.EventView(o.event.id, o.start)) })
+        // Jour férié trouvé par la recherche : montre ce jour (rien à ouvrir de plus)
+        showDate -> ({ nav.show(o.start.toLocalDate()) })
+        else -> null
+    }) {
         Column(Modifier.width(hours).padding(end = 6.dp)) {
             when {
                 o.allDay -> FitLabel("Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
@@ -102,7 +107,8 @@ fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false, first: Boo
         Column(Modifier.weight(1f)) {
             Text(o.title, color = if (past) c.textSecondary else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
-                if (showDate) Fmt.dayShort(o.start.toLocalDate()) else null,
+                // Trouvé par la recherche : l'année aussi si ce n'est pas celle-ci (« Jour de l'an » revient chaque année)
+                if (showDate) o.start.toLocalDate().let { d -> Fmt.dayShort(d) + if (d.year != now.year) " ${d.year}" else "" } else null,
                 o.event.location.takeIf { it.isNotBlank() },
                 o.cal.name.takeIf { o.cal.id == -1L },
             ).joinToString(" · ")

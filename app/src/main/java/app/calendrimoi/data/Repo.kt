@@ -62,6 +62,18 @@ fun Parsed.withHabit(h: Habit?, now: LocalDateTime): Pair<Parsed, List<String>> 
     return p to from
 }
 
+/** Mots cherchés, sans accents ni majuscules ; vide si moins de deux lettres (« Jour de l'an » → jour, de, l, an). */
+fun searchWords(q: String): List<String> {
+    val words = fold(q).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.distinct()
+    return if (words.sumOf { it.length } < 2) emptyList() else words
+}
+
+/** Tous les mots sont dans le titre, le lieu ou les notes, dans n'importe quel ordre (« nice dentiste »). */
+fun Event.matches(words: List<String>): Boolean {
+    val all = fold("$title\n$location\n$notes")
+    return words.all { it in all }
+}
+
 /**
  * Accès aux données pour l'interface : cache des évènements, occurrences d'une période, suggestions,
  * et chaque modification prévient [onChanged] (rappels, widgets, sauvegarde, synchronisation).
@@ -156,12 +168,11 @@ class Repo(private val db: Db, private val prefs: Prefs, private val onChanged: 
             .sortedWith(compareBy<Occ>({ it.start.toLocalDate() }, { it.cal.id == -1L }, { !it.allDay }, { it.start }))
             .take(limit)
 
-    /** Recherche dans les titres, lieux et notes (passé récent et avenir). */
+    /** Recherche dans les titres, lieux et notes, jours fériés affichés compris (passé récent et avenir). */
     fun search(q: String, today: LocalDate = LocalDate.now()): List<Occ> {
-        val f = fold(q.trim())
-        if (f.length < 2) return emptyList()
-        val found = occurrences(today.minusYears(2), today.plusYears(2))
-            .filter { it.cal.id != -1L && (fold(it.title).contains(f) || fold(it.event.location).contains(f) || fold(it.event.notes).contains(f)) }
+        val words = searchWords(q)
+        if (words.isEmpty()) return emptyList()
+        val found = occurrences(today.minusYears(2), today.plusYears(2)).filter { it.event.matches(words) }
         // À venir d'abord (le plus proche en premier), puis le passé (le plus récent en premier)
         val (future, past) = found.partition { it.end.toLocalDate() >= today }
         return (future.sortedBy { it.start } + past.sortedByDescending { it.start }).take(200)

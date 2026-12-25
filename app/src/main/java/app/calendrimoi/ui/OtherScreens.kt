@@ -38,7 +38,7 @@ fun SearchScreen(padding: PaddingValues) {
     val results by load(q) { repo.search(q) }
     val list = results.orEmpty()
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).focusRequester(focus).semantics { contentDescription = "Titre, lieu, note" }, placeholder = { Text("Titre, lieu, note…") }, singleLine = true, shape = SearchShape,
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).focusRequester(focus).semantics { contentDescription = "Titre, lieu, note, jour férié" }, placeholder = { Text("Titre, lieu, note, jour férié…") }, singleLine = true, shape = SearchShape,
             leadingIcon = { Icon(Icons.Rounded.Search, null) }, trailingIcon = if (q.isNotEmpty()) ({ SoftClose("Effacer") { q = "" } }) else null)
         if (q.trim().length >= 2 && results != null && list.isEmpty()) Text("Rien trouvé.", color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
         LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
