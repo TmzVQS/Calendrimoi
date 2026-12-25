@@ -2,23 +2,21 @@ package app.calendrimoi.ui
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
+/** Noms courts des couleurs du thème (voir Kit.kt), pour les écrans. */
 @Immutable
 data class MvColors(
     val accent: Color,
@@ -31,71 +29,26 @@ data class MvColors(
     val textSecondary: Color,
     val good: Color,
     val bad: Color,
-    val isDark: Boolean,
-    val warn: Color = Color(0xFFE0A030),
+    val warn: Color,
 )
 
-private val Dark = MvColors(
-    accent = Color(0xFF9BA6FF),
-    onAccent = Color(0xFF111640),
-    background = Color(0xFF0F1015),
-    card = Color(0xFF191B22),
-    field = Color(0xFF242733),
-    separator = Color(0xFF262C33),
-    text = Color(0xFFF2F4F7),
-    textSecondary = Color(0xFF9AA3AE),
-    good = Color(0xFF4CD083),
-    bad = Color(0xFFFF7A6B),
-    isDark = true,
-)
-
-private val Light = MvColors(
-    accent = Color(0xFF4A55D6),
-    onAccent = Color(0xFFFFFFFF),
-    background = Color(0xFFF4F4F8),
-    card = Color(0xFFFFFFFF),
-    field = Color(0xFFECEEF1),
-    separator = Color(0xFFE1E4E8),
-    text = Color(0xFF14171A),
-    textSecondary = Color(0xFF5F6670),
-    good = Color(0xFF1E8E4F),
-    bad = Color(0xFFC9372C),
-    isDark = false,
-)
-
-val LocalMv = staticCompositionLocalOf { Dark }
-
-private fun MvColors.toMaterial(): ColorScheme =
-    if (isDark) darkColorScheme(
-        primary = accent, onPrimary = onAccent, background = background, onBackground = text,
-        surface = card, onSurface = text, surfaceVariant = field, onSurfaceVariant = textSecondary,
-        outline = separator, surfaceContainer = card, surfaceContainerHigh = card, surfaceContainerHighest = field,
-        secondaryContainer = field, onSecondaryContainer = text,
-    ) else lightColorScheme(
-        primary = accent, onPrimary = onAccent, background = background, onBackground = text,
-        surface = card, onSurface = text, surfaceVariant = field, onSurfaceVariant = textSecondary,
-        outline = separator, surfaceContainer = card, surfaceContainerHigh = card, surfaceContainerHighest = field,
-        secondaryContainer = field, onSecondaryContainer = text,
-    )
-
-private val MvType = Typography(
-    displaySmall = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-    headlineSmall = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp),
-    bodySmall = TextStyle(fontSize = 12.5.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+private val CalType = Typography(
+    displaySmall = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em),
+    headlineSmall = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em),
+    titleLarge = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em),
+    titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.012).em),
+    bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 23.sp, letterSpacing = (-0.012).em),
+    bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = (-0.01).em),
+    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 17.sp),
+    labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em),
+    labelMedium = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium),
 )
 
 /** [mode] : 0 = système, 1 = clair, 2 = sombre. */
 @Composable
 fun CalendrimoiTheme(mode: Int = 0, content: @Composable () -> Unit) {
     val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-    val colors = if (dark) Dark else Light
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -106,11 +59,20 @@ fun CalendrimoiTheme(mode: Int = 0, content: @Composable () -> Unit) {
             }
         }
     }
-    CompositionLocalProvider(LocalMv provides colors) {
-        MaterialTheme(colorScheme = colors.toMaterial(), typography = MvType, content = content)
-    }
+    MaterialTheme(colorScheme = if (dark) CalDark else CalLight, typography = CalType, content = content)
 }
 
 object Palette {
-    val colors: MvColors @Composable get() = LocalMv.current
+    /** Suit le thème du moment, y compris celui, un cran plus clair, des fenêtres en sombre. */
+    val colors: MvColors @Composable get() {
+        val c = MaterialTheme.colorScheme
+        return remember(c) {
+            val dark = c.onSurface == Color.White
+            MvColors(
+                accent = c.primary, onAccent = c.onPrimary, background = c.background, card = c.surfaceContainerLowest, field = c.surfaceContainerHigh,
+                separator = c.outlineVariant, text = c.onSurface, textSecondary = c.onSurfaceVariant,
+                good = if (dark) Color(0xFF4CD083) else Color(0xFF1F7F3B), bad = c.error, warn = if (dark) Color(0xFFFFB340) else Color(0xFFB36200),
+            )
+        }
+    }
 }

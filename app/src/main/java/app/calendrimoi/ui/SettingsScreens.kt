@@ -1,10 +1,15 @@
 package app.calendrimoi.ui
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.filled.SyncAlt
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Intent
@@ -14,45 +19,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.IosShare
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -73,24 +44,28 @@ fun SettingsScreen(padding: PaddingValues) {
     val backup by app.backup.state.collectAsState()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            MvCard {
-                RowItem("Sauvegarde", when {
+            val alert = !app.backup.hasPassword || backup.error.isNotBlank()
+            MenuCard {
+                MenuRow(Icons.Rounded.Backup, if (alert) Tint.orange else Tint.green, "Sauvegarde", when {
                     !app.backup.hasPassword -> "Pas encore activée : à faire pour ne rien perdre"
                     backup.error.isNotBlank() -> "Problème : ${backup.error}"
                     else -> "Chiffrée, automatique · ${ago(backup.last)}"
-                }, Icons.Default.Backup, iconTint = if (!app.backup.hasPassword || backup.error.isNotBlank()) Palette.colors.warn else null) { nav.push(Route.Sub(Page.BACKUP)) }
-                RowItem("Importer un agenda", "Google, Proton, Apple, Outlook, fichier .ics…", Icons.Default.SyncAlt) { nav.push(Route.Connect) }
-                RowItem("Rappels", if (app.prefs.remindersOn) app.prefs.defaultReminders.ifEmpty { null }?.let { l -> "Par défaut : " + l.joinToString(", ") { Fmt.reminderShort(it) } } ?: "Aucun par défaut" else "Désactivés", Icons.Default.Notifications) { nav.push(Route.Sub(Page.REMINDERS)) }
-                RowItem("Affichage", "Thème, jours fériés, numéros de semaine", Icons.Default.Palette) { nav.push(Route.Sub(Page.DISPLAY)) }
-                RowItem("Widgets", "Vos rendez-vous sur l'écran d'accueil", Icons.Default.Widgets) { nav.push(Route.Sub(Page.WIDGETS)) }
-                RowItem("Temps de trajet", app.prefs.homeAddress.ifBlank { null }?.let { "Départ habituel : ${departureLabel(it)}" } ?: "Choisir votre départ habituel",
-                    Icons.Default.DirectionsCar) { nav.push(Route.Sub(Page.TRAVEL)) }
+                }) { nav.push(Route.Sub(Page.BACKUP)) }
+                MenuRow(Icons.Rounded.SyncAlt, Tint.blue, "Importer un agenda", "Google, Proton, Apple, Outlook, fichier .ics…") { nav.push(Route.Connect) }
             }
         }
         item {
-            MvCard {
-                RowItem("Mises à jour", "Version ${BuildConfig.VERSION_NAME}", Icons.Default.SystemUpdate) { nav.push(Route.Sub(Page.UPDATES)) }
-                RowItem("À propos et confidentialité", null, Icons.Default.Info) { nav.push(Route.Sub(Page.ABOUT)) }
+            MenuCard {
+                MenuRow(Icons.Rounded.Notifications, Tint.red, "Rappels", if (app.prefs.remindersOn) app.prefs.defaultReminders.ifEmpty { null }?.let { l -> "Par défaut : " + l.joinToString(", ") { Fmt.reminderShort(it) } } ?: "Aucun par défaut" else "Désactivés") { nav.push(Route.Sub(Page.REMINDERS)) }
+                MenuRow(Icons.Rounded.DirectionsCar, Tint.teal, "Temps de trajet", app.prefs.homeAddress.ifBlank { null }?.let { "Départ habituel : ${departureLabel(it)}" } ?: "Choisir votre départ habituel") { nav.push(Route.Sub(Page.TRAVEL)) }
+                MenuRow(Icons.Rounded.Palette, Tint.violet, "Affichage", "Apparence, jours fériés, numéros de semaine") { nav.push(Route.Sub(Page.DISPLAY)) }
+                MenuRow(Icons.Rounded.Widgets, Tint.orange, "Widgets", "Vos rendez-vous sur l'écran d'accueil") { nav.push(Route.Sub(Page.WIDGETS)) }
+            }
+        }
+        item {
+            MenuCard {
+                MenuRow(Icons.Rounded.SystemUpdate, Tint.gray, "Mises à jour", value = BuildConfig.VERSION_NAME) { nav.push(Route.Sub(Page.UPDATES)) }
+                MenuRow(Icons.Rounded.Info, Tint.gray, "À propos et confidentialité") { nav.push(Route.Sub(Page.ABOUT)) }
             }
         }
     }
@@ -132,7 +107,7 @@ private fun TravelPage() {
             PlaceField(home, { set(it) }, "Départ habituel", near = null, placeholder = "Ex. : Hyères, ou 12 rue des Lilas, Toulon")
             Spacer(Modifier.height(8.dp))
             ChipFlow {
-                Chip(Travel.HERE + " (GPS)", Travel.isHere(home), { set(if (Travel.isHere(home)) "" else Travel.HERE) }, icon = Icons.Default.MyLocation)
+                Chip(Travel.HERE + " (GPS)", Travel.isHere(home), { set(if (Travel.isHere(home)) "" else Travel.HERE) }, icon = Icons.Rounded.MyLocation)
                 if (home.isNotBlank()) Chip("Aucun", false, { set("") })
             }
             Spacer(Modifier.height(12.dp))
@@ -140,7 +115,7 @@ private fun TravelPage() {
             Spacer(Modifier.height(6.dp))
             ModeChips(mode) { mode = it; app.prefs.travelMode = it.id }
         }
-        MvCard {
+        MenuCard(inset = 16.dp) {
             val scope = rememberCoroutineScope()
             var leave by remember { mutableStateOf(app.prefs.leaveAlert) }
             SwitchRow("« Il est l'heure de partir »",
@@ -163,11 +138,9 @@ private fun TravelPage() {
             Field(to, { to = it }, "Aller à…", placeholder = "Ex. : Nice")
             if (to.isNotBlank()) TripInfo(home, to, null, mode, debounceMs = 900, gps = true)
         }
-        MvCard(color = c.field) {
-            Text("Le départ et le lieu sont envoyés à OpenStreetMap (Photon et Nominatim pour les adresses, OSRM pour l'itinéraire), sans aucun identifiant, " +
-                "seulement pour les rendez-vous qui ont un lieu (et, avec l'alerte de départ, pour ceux des prochaines 36 heures). Votre position n'est jamais enregistrée. « Y aller avec mon GPS » ouvre l'appli de votre choix " +
-                "(Waze, Google Maps, OsmAnd, Organic Maps…).", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-        }
+        Footnote("Le départ et le lieu sont envoyés à OpenStreetMap (Photon et Nominatim pour les adresses, OSRM pour l'itinéraire), sans aucun identifiant, " +
+            "seulement pour les rendez-vous qui ont un lieu (et, avec l'alerte de départ, pour ceux des prochaines 36 heures). Votre position n'est jamais enregistrée. « Y aller avec mon GPS » ouvre l'appli de votre choix " +
+            "(Waze, Google Maps, OsmAnd, Organic Maps…).")
     }
 }
 
@@ -201,32 +174,29 @@ private fun RemindersPage() {
             Spacer(Modifier.height(8.dp))
             PrimaryButton("Ouvrir le réglage", { runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) } })
         }
-        MvCard {
+        MenuCard(inset = 16.dp) {
             SwitchRow("Rappels", "Une notification avant chaque évènement qui en a un", on) { on = it; app.prefs.remindersOn = it; Reminders.reschedule(ctx) }
-            Spacer(Modifier.height(8.dp))
-            Text("Rappels par défaut (avec une heure) : plusieurs possibles", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
-            Spacer(Modifier.height(6.dp))
+            SwitchRow("Rappels des agendas reliés", "Coupez si l'appli Google Agenda vous prévient déjà (sinon : deux notifications)", linked) {
+                linked = it; app.prefs.remindLinked = it; Reminders.reschedule(ctx)
+            }
+        }
+        MvCard {
+            SectionTitle("Rappels par défaut (avec une heure)")
+            Text("Plusieurs possibles.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.padding(bottom = 10.dp))
             ChipFlow {
                 Chip("Aucun", def.isEmpty(), { def.clear(); app.prefs.defaultReminders = emptyList() })
                 Fmt.quickReminders.forEach { m ->
                     Chip(Fmt.reminderShort(m), m in def, { if (m in def) def.remove(m) else def += m; app.prefs.defaultReminders = def.toList() })
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("Rappel par défaut (journée entière)", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
-            Spacer(Modifier.height(6.dp))
-            ChipFlow {
-                Chip("Aucun", defDay <= -100000, { defDay = -100000; app.prefs.defaultReminderAllDay = -100000 })
-                Fmt.reminderChoicesAllDay.forEach { m -> Chip(Fmt.reminder(m, true), defDay == m, { defDay = m; app.prefs.defaultReminderAllDay = m }) }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("« Rappeler plus tard »", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
-            Spacer(Modifier.height(6.dp))
+        }
+        Column {
+            GroupLabel("Rappel par défaut (journée entière)", Modifier.offset(y = (-6).dp))
+            Choices(listOf(-100000 to "Aucun") + Fmt.reminderChoicesAllDay.map { it to Fmt.reminder(it, true) }, if (defDay <= -100000) -100000 else defDay) { defDay = it; app.prefs.defaultReminderAllDay = it }
+        }
+        MvCard {
+            SectionTitle("« Rappeler plus tard »")
             ChipFlow { listOf(5, 10, 15, 30, 60).forEach { m -> Chip(Fmt.duration(m.toLong()), snooze == m, { snooze = m; app.prefs.snoozeMin = m }) } }
-            Spacer(Modifier.height(8.dp))
-            SwitchRow("Rappels des agendas reliés", "Coupez si l'appli Google Agenda vous prévient déjà (sinon : deux notifications)", linked) {
-                linked = it; app.prefs.remindLinked = it; Reminders.reschedule(ctx)
-            }
         }
     }
 }
@@ -333,13 +303,13 @@ private fun BackupPage() {
                 hasPw = true; changing = false; pw1 = ""; pw2 = ""
                 scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") }
             }, enabled = pw1.length >= BackupCrypto.MIN_PASSWORD && pw1 == pw2)
-            if (changing) TextButton({ changing = false }) { Text("Annuler") }
+            if (changing) { Spacer(Modifier.height(8.dp)); TextButton({ changing = false }) { Text("Annuler") } }
             if (!changing) {
                 // L'emplacement se choisit avant d'activer : sinon Téléchargements › Calendrimoi
                 Spacer(Modifier.height(10.dp))
                 Text("Enregistrée dans : " + app.prefs.backupWhere.ifBlank { "Téléchargements › Calendrimoi" }, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                 Spacer(Modifier.height(6.dp))
-                SecondaryButton("Choisir un autre emplacement", { saveAs.launch(Backup.FILE_NAME) }, icon = Icons.Default.FolderOpen)
+                SecondaryButton("Choisir un autre emplacement", { saveAs.launch(Backup.FILE_NAME) }, icon = Icons.Rounded.FolderOpen)
             }
         }
         if (hasPw && !changing) MvCard {
@@ -354,42 +324,36 @@ private fun BackupPage() {
                     "l'appli le remplacer, d'où ce nouveau nom. Pour n'en garder qu'un, touchez « Choisir un autre emplacement » et " +
                     "choisissez l'ancien fichier : il sera remplacé et tenu à jour. Vous pourrez ensuite effacer celui-ci.",
                     style = MaterialTheme.typography.bodySmall, color = c.text,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.warn.copy(alpha = 0.14f)).padding(10.dp))
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.warn.copy(alpha = 0.14f)).padding(12.dp))
             }
             if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent)
             Spacer(Modifier.height(8.dp))
+            PrimaryButton("Sauvegarder maintenant", { scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") } }, icon = Icons.Rounded.Backup)
+        }
+        if (hasPw && !changing) MenuCard {
             SwitchRow("Automatique", "À chaque changement", auto) { auto = it; app.prefs.backupAuto = it; if (it) app.backup.schedule(0) }
-            Spacer(Modifier.height(8.dp))
-            PrimaryButton("Sauvegarder maintenant", { scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") } }, icon = Icons.Default.Backup)
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton("Choisir un autre emplacement", { saveAs.launch(Backup.FILE_NAME) }, icon = Icons.Default.FolderOpen)
-            if (app.prefs.backupUri.isNotEmpty() && !app.prefs.backupUri.contains("media")) TextButton({ app.backup.useDefault(); scope.launch { app.backup.runNow() } }) {
-                Text("Revenir au dossier Téléchargements", color = c.accent)
-            }
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton("Envoyer une copie (Proton Drive, e-mail…)", {
+            MenuRow(Icons.Rounded.FolderOpen, Tint.blue, "Choisir un autre emplacement") { saveAs.launch(Backup.FILE_NAME) }
+            if (app.prefs.backupUri.isNotEmpty() && !app.prefs.backupUri.contains("media")) MenuRow(Icons.Rounded.Download, Tint.teal, "Revenir au dossier Téléchargements") { app.backup.useDefault(); scope.launch { app.backup.runNow() } }
+            MenuRow(Icons.Rounded.IosShare, Tint.violet, "Envoyer une copie", "Proton Drive, e-mail…") {
                 scope.launch { runCatching { app.backup.buildForSharing() }.onSuccess { share(ctx, it, "application/octet-stream", null, "Sauvegarde Calendrimoi") }.onFailure { nav.say(it.message ?: "Erreur") } }
-            }, icon = Icons.Default.IosShare)
-            TextButton({ changing = true }) { Text("Changer le mot de passe", color = c.accent) }
+            }
+            MenuRow(Icons.Rounded.Key, Tint.orange, "Changer le mot de passe") { changing = true }
         }
         MvCard {
             Text("Restaurer", style = MaterialTheme.typography.titleMedium, color = c.text)
             Text("Remplace tout par le contenu d'un fichier « ${Backup.FILE_NAME} ».", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             Spacer(Modifier.height(8.dp))
-            SecondaryButton("Choisir une sauvegarde", restore, icon = Icons.Default.Restore)
+            SecondaryButton("Choisir une sauvegarde", restore, icon = Icons.Rounded.Restore)
         }
     }
 }
 
 @Composable
 fun PasswordField(value: String, onChange: (String) -> Unit, label: String) {
-    val c = Palette.colors
-    androidx.compose.material3.OutlinedTextField(
+    OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.separator, cursorColor = c.accent),
     )
 }
 
@@ -405,21 +369,19 @@ private fun DisplayPage() {
     var holidays by remember { mutableStateOf(app.prefs.showHolidays) }
     var weeks by remember { mutableStateOf(app.prefs.showWeekNumbers) }
     var dur by remember { mutableIntStateOf(app.prefs.defaultDuration) }
-    MvCard {
-        Text("Thème", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
-        Spacer(Modifier.height(6.dp))
-        ChipFlow { listOf("Comme le téléphone", "Clair", "Sombre").forEachIndexed { i, l -> Chip(l, theme == i, { app.prefs.setTheme(i) }) } }
-        Spacer(Modifier.height(12.dp))
-        Text("À l'ouverture", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
-        Spacer(Modifier.height(6.dp))
-        ChipFlow { listOf("Mois", "Agenda", "Jour", "Semaine").forEachIndexed { i, l -> Chip(l, startTab == i, { startTab = i; app.prefs.startTab = i }) } }
-        Spacer(Modifier.height(12.dp))
-        Text("Durée d'un nouveau rendez-vous", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
-        Spacer(Modifier.height(6.dp))
-        ChipFlow { listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(Fmt.duration(m.toLong()), dur == m, { dur = m; app.prefs.defaultDuration = m }) } }
-        Spacer(Modifier.height(8.dp))
-        SwitchRow("Jours fériés", "France métropolitaine", holidays) { holidays = it; app.prefs.showHolidays = it; app.repo.changed(notify = false); scope.launch { app.refreshWidgets() } }
-        SwitchRow("Numéros de semaine", "Dans la vue du mois", weeks) { weeks = it; app.prefs.showWeekNumbers = it; app.repo.changed(notify = false) }
+    Column {
+        GroupLabel("Apparence", Modifier.offset(y = (-6).dp))
+        Segmented(listOf(0 to "Système", 1 to "Clair", 2 to "Sombre"), theme) { app.prefs.setTheme(it) }
+        Footnote("Système : comme le téléphone.")
+        GroupLabel("À l'ouverture")
+        Segmented(listOf(0 to "Mois", 3 to "Semaine", 2 to "Jour", 1 to "Agenda"), startTab) { startTab = it; app.prefs.startTab = it }
+        GroupLabel("Durée d'un nouveau rendez-vous")
+        MvCard { ChipFlow { listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(Fmt.duration(m.toLong()), dur == m, { dur = m; app.prefs.defaultDuration = m }) } } }
+        GroupLabel("Dans le calendrier")
+        MenuCard(inset = 16.dp) {
+            SwitchRow("Jours fériés", "France métropolitaine", holidays) { holidays = it; app.prefs.showHolidays = it; app.repo.changed(notify = false); scope.launch { app.refreshWidgets() } }
+            SwitchRow("Numéros de semaine", "Dans la vue du mois", weeks) { weeks = it; app.prefs.showWeekNumbers = it; app.repo.changed(notify = false) }
+        }
     }
 }
 
@@ -435,7 +397,7 @@ private fun WidgetsPage() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (canPin) "Touchez « Ajouter » : votre écran d'accueil vous demandera où le poser. Vous pourrez ensuite l'agrandir en le gardant appuyé."
             else "Gardez le doigt appuyé sur l'écran d'accueil, choisissez « Widgets », puis cherchez Calendrimoi.",
-            style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+            style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
         listOf(
             Triple("Prochain rendez-vous", "Petit (2 × 1). Agrandi, il montre aussi les suivants.", app.calendrimoi.widget.NextWidgetReceiver::class.java),
             Triple("Aujourd'hui", "Une bande (4 × 1) : la date, ce qui vient aujourd'hui, et « + » pour ajouter.", app.calendrimoi.widget.TodayWidgetReceiver::class.java),
@@ -449,7 +411,7 @@ private fun WidgetsPage() {
                     Spacer(Modifier.height(8.dp))
                     SecondaryButton("Ajouter à l'écran d'accueil", {
                         if (!mgr.requestPinAppWidget(android.content.ComponentName(ctx, cls), null, null)) nav.say("Votre écran d'accueil ne permet pas d'ajouter un widget depuis une appli.")
-                    }, icon = Icons.Default.Widgets)
+                    }, icon = Icons.Rounded.Widgets)
                 }
             }
         }
@@ -465,6 +427,7 @@ private fun UpdatesPage() {
     val scope = rememberCoroutineScope()
     val state by app.updater.state.collectAsState()
     var auto by remember { mutableStateOf(app.prefs.autoCheckUpdates) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     MvCard {
         Text("Calendrimoi ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium, color = c.text)
         if (!app.updater.enabled) {
@@ -480,14 +443,17 @@ private fun UpdatesPage() {
                 Text("Version ${s.release.version} disponible", color = c.text, style = MaterialTheme.typography.titleMedium)
                 if (s.release.notes.isNotBlank()) Text(s.release.notes, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
                 s.note?.let { Text(it, color = c.bad, style = MaterialTheme.typography.bodySmall) }
+                Spacer(Modifier.height(10.dp))
                 PrimaryButton("Installer", { scope.launch { app.updater.downloadAndInstall(s.release) } })
             }
             is Updater.State.Downloading -> LinearProgressIndicator({ s.progress }, Modifier.fillMaxWidth(), color = c.accent)
             Updater.State.Installing -> Text("Installation…", color = c.textSecondary)
             is Updater.State.Error -> Text("Erreur : ${s.message}", color = c.bad)
         }
-        TextButton({ scope.launch { app.updater.check() } }) { Text("Vérifier maintenant", color = c.accent) }
-        SwitchRow("Vérifier au démarrage", null, auto) { auto = it; app.prefs.autoCheckUpdates = it }
+        Spacer(Modifier.height(12.dp))
+        TextButton({ scope.launch { app.updater.check() } }) { Text("Vérifier maintenant") }
+    }
+    if (app.updater.enabled) MenuCard { SwitchRow("Vérifier au démarrage", null, auto) { auto = it; app.prefs.autoCheckUpdates = it } }
     }
 }
 

@@ -1,25 +1,22 @@
 package app.calendrimoi.ui
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -28,27 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,9 +34,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.calendrimoi.data.Fmt
 import app.calendrimoi.data.Occ
 import kotlinx.coroutines.delay
@@ -77,50 +50,54 @@ import java.time.temporal.TemporalAdjusters
 internal const val PAGES = 2400
 internal const val MID = 1200
 
-/** En-tête commun des onglets : titre, aujourd'hui, recherche, réglages. */
+/** En-tête commun des onglets : petite ligne, grand titre, puis boutons ronds (aujourd'hui, recherche, réglages). */
 @Composable
 fun TabHeader(title: String, sub: String? = null, onTitle: (() -> Unit)? = null, showToday: Boolean = false, onToday: () -> Unit = {}, extra: @Composable () -> Unit = {}) {
     val c = Palette.colors
     val nav = LocalNav.current
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).then(if (onTitle != null) Modifier.clickable(onClick = onTitle) else Modifier)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = c.text, maxLines = 1)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f).padding(end = 4.dp).clip(RoundedCornerShape(14.dp)).then(if (onTitle != null) Modifier.clickable(onClickLabel = "Voir l'année", role = Role.Button, onClick = onTitle) else Modifier).padding(horizontal = 8.dp, vertical = 2.dp)) {
+            if (sub != null) OneLine(sub.uppercase(Fmt.fr), TextStyle(fontWeight = FontWeight.SemiBold, color = c.textSecondary), max = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f, fill = false).height(with(LocalDensity.current) { 42.sp.toDp() }).semantics { heading() }, contentAlignment = Alignment.CenterStart) {
+                    OneLine(title, TextStyle(fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em, color = c.text), max = 34.sp)
+                }
+                if (onTitle != null) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = c.textSecondary, modifier = Modifier.padding(start = 2.dp, top = 4.dp).size(22.dp))
+            }
         }
         extra()
-        if (showToday) IconButton(onToday) { Icon(Icons.Default.Today, "Aujourd'hui", tint = c.accent) }
-        IconButton({ nav.push(Route.Search) }) { Icon(Icons.Default.Search, "Rechercher", tint = c.text) }
-        IconButton({ nav.push(Route.Settings) }) { Icon(Icons.Default.Settings, "Réglages", tint = c.text) }
+        CompositionLocalProvider(LocalInBar provides true) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showToday) IconButton(onToday) { Icon(Icons.Rounded.Today, "Aujourd'hui", tint = c.accent) }
+                IconButton({ nav.push(Route.Search) }) { Icon(Icons.Rounded.Search, "Rechercher", tint = c.text) }
+                IconButton({ nav.push(Route.Settings) }) { Icon(Icons.Rounded.Settings, "Réglages", tint = c.text) }
+            }
+        }
     }
 }
 
-/** Une ligne d'évènement dans une liste (jour, agenda, recherche). */
+/** Une ligne d'évènement dans une liste (jour, agenda, recherche) ; les lignes d'un même jour forment une carte. */
 @Composable
-fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false) {
+fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false, first: Boolean = true, last: Boolean = true) {
     val c = Palette.colors
     val nav = LocalNav.current
     val now = LocalNow.current
     val past = o.end <= now
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card)
-            .clickable(enabled = o.cal.id != -1L) { nav.push(Route.EventView(o.event.id, o.start)) }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.width(56.dp)) {
+    GroupRow(first, last, inset = 94.dp, onClick = if (o.cal.id != -1L) ({ nav.push(Route.EventView(o.event.id, o.start)) }) else null) {
+        Column(Modifier.width(62.dp).padding(end = 6.dp)) {
             when {
                 o.allDay -> FitLabel("Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
                 day != null && o.multiDay && o.start.toLocalDate() != day -> FitLabel(if (o.lastDay == day) "→ ${Fmt.time(o.end)}" else "Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
                 else -> {
-                    Text(Fmt.time(o.start), style = MaterialTheme.typography.labelLarge, color = if (past) c.textSecondary else c.text)
-                    if (o.end > o.start) Text(Fmt.time(o.end), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                    FitLabel(Fmt.time(o.start), MaterialTheme.typography.labelLarge, if (past) c.textSecondary else c.text)
+                    if (o.end > o.start) FitLabel(Fmt.time(o.end), MaterialTheme.typography.labelMedium, c.textSecondary)
                 }
             }
         }
-        Box(Modifier.width(4.dp).height(38.dp).clip(RoundedCornerShape(2.dp)).background(Color(o.color).copy(alpha = if (past) 0.45f else 1f)))
+        Box(Modifier.width(4.dp).height(36.dp).clip(CircleShape).background(Color(o.color).copy(alpha = if (past) 0.45f else 1f)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(o.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (past) c.textSecondary else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(o.title, color = if (past) c.textSecondary else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
                 if (showDate) Fmt.dayShort(o.start.toLocalDate()) else null,
                 o.event.location.takeIf { it.isNotBlank() },
@@ -128,14 +105,25 @@ fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false) {
             ).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (o.event.recurring) Icon(Icons.Default.Repeat, "Répété", tint = c.textSecondary, modifier = Modifier.size(16.dp))
+        if (o.event.recurring) Icon(Icons.Rounded.Repeat, "Répété", tint = c.textSecondary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
     }
 }
+
+/** Ligne vide d'une liste. */
+@Composable
+private fun NothingRow(text: String) = GroupRow(true, true) { Text(text, color = Palette.colors.textSecondary) }
+
+/** Flèche nue (jour, semaine ou année d'avant et d'après). */
+@Composable
+internal fun Arrow(next: Boolean, label: String, width: Dp = 44.dp, onClick: () -> Unit) =
+    Box(Modifier.size(width, 48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(if (next) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.AutoMirrored.Rounded.KeyboardArrowLeft, label, tint = Palette.colors.textSecondary)
+    }
 
 // =================== Mois ===================
 
 @Composable
-fun MonthScreen(padding: PaddingValues) {
+fun MonthScreen() {
     val nav = LocalNav.current
     val app = LocalApp.current
     val c = Palette.colors
@@ -159,43 +147,53 @@ fun MonthScreen(padding: PaddingValues) {
 
     val dayList by load(nav.day) { repo.occurrences(nav.day, nav.day) }
 
-    Column(Modifier.fillMaxSize()) {
-        TabHeader(
-            Fmt.monthYear(month.atDay(1)).let { if (month.year == today.year) Fmt.month(month.atDay(1)).replaceFirstChar { c -> c.uppercase() } else it },
-            sub = if (month.year != today.year) null else month.year.toString(),
-            onTitle = { nav.showYear = true },
-            showToday = nav.day != today, onToday = { nav.day = today },
-        )
-        WeekdayLabels(app.prefs.showWeekNumbers)
-        HorizontalPager(pager, Modifier.fillMaxWidth(), beyondViewportPageCount = 1) { page ->
-            MonthGrid(base.plusMonths((page - MID).toLong()), nav.day, today, app.prefs.showWeekNumbers) { d ->
-                if (d == nav.day) { nav.tab = Tab.DAY } else nav.day = d
-            }
-        }
-        // Liste du jour choisi
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = padding.calculateBottomPadding() + 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(Fmt.dayTitle(nav.day, today).let { if (it == "Aujourd'hui" || it == "Demain" || it == "Hier") "$it · ${Fmt.dayLong(nav.day, today).lowercase()}" else it },
-                        style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.weight(1f))
-                    TextButton({ nav.quickAdd = QuickAddRequest(day = nav.day) }) {
-                        Icon(Icons.Default.Add, null, tint = c.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Ajouter", color = c.accent)
+    val name = Fmt.month(month.atDay(1)).replaceFirstChar { it.uppercase() }
+    // La carte suit le nombre de semaines du mois affiché
+    val gridHeight by animateDpAsState(cellHeight() * weeksShown(month), tween(220), label = "hauteur du mois")
+    TitledList(Fmt.monthYear(month.atDay(1))) {
+        item { TabHeader(name, sub = month.year.toString(), onTitle = { nav.showYear = true }, showToday = nav.day != today, onToday = { nav.day = today }) }
+        item {
+            Column(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(22.dp)).background(c.card).padding(horizontal = 4.dp, vertical = 10.dp)) {
+                WeekdayLabels(app.prefs.showWeekNumbers)
+                HorizontalPager(pager, Modifier.fillMaxWidth().height(gridHeight), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                    MonthGrid(base.plusMonths((page - MID).toLong()), nav.day, today, app.prefs.showWeekNumbers) { d ->
+                        if (d == nav.day) { nav.tab = Tab.DAY } else nav.day = d
                     }
                 }
             }
-            val list = dayList.orEmpty()
-            if (list.isEmpty()) item {
-                Text("Rien de prévu.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(vertical = 8.dp))
-            }
-            items(list, key = { it.key }) { OccRow(it, nav.day) }
         }
+        // Liste du jour choisi
+        item {
+            Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val near = Fmt.dayTitle(nav.day, today).takeIf { it == "Aujourd'hui" || it == "Demain" || it == "Hier" }
+                Column(Modifier.weight(1f)) {
+                    Text(near ?: Fmt.dayLong(nav.day, today), style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
+                    if (near != null) Text(Fmt.dayLong(nav.day, today), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                }
+                Spacer(Modifier.width(8.dp))
+                TextButton({ nav.quickAdd = QuickAddRequest(day = nav.day) }) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Ajouter")
+                }
+            }
+        }
+        val list = dayList.orEmpty()
+        if (list.isEmpty()) item { NothingRow("Rien de prévu.") }
+        itemsIndexed(list, key = { _, o -> o.key }) { i, o -> OccRow(o, nav.day, first = i == 0, last = i == list.lastIndex) }
     }
 }
+
+/** Hauteur d'une case du mois, plus grande avec un gros texte (le « +2 » reste visible). */
+@Composable
+private fun cellHeight(): Dp = 68.dp + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+
+/** Lignes affichées pour un mois (5 ou 6 semaines). */
+private fun weeksShown(ym: YearMonth): Int =
+    if (ym.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusDays(35).month == ym.month) 6 else 5
 
 @Composable
 private fun WeekdayLabels(weekNumbers: Boolean) {
     val c = Palette.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         if (weekNumbers) Spacer(Modifier.width(22.dp))
         listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim").forEach {
             Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
@@ -207,9 +205,9 @@ private fun WeekdayLabels(weekNumbers: Boolean) {
 private fun MonthGrid(ym: YearMonth, selected: LocalDate, today: LocalDate, weekNumbers: Boolean, onDay: (LocalDate) -> Unit) {
     val c = Palette.colors
     val first = ym.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val weeks = if (first.plusDays(35).month == ym.month) 6 else 5
+    val weeks = weeksShown(ym)
     val data by load(ym) { repo.byDay(first, first.plusDays(weeks * 7L - 1)) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         for (w in 0 until weeks) {
             Row(Modifier.fillMaxWidth()) {
                 if (weekNumbers) Text(first.plusWeeks(w.toLong()).get(IsoFields.WEEK_OF_WEEK_BASED_YEAR).toString(), Modifier.width(22.dp).padding(top = 6.dp),
@@ -228,16 +226,16 @@ private fun DayCell(d: LocalDate, inMonth: Boolean, isToday: Boolean, isSelected
     val c = Palette.colors
     val weekend = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
     Column(
-        modifier.height(64.dp).padding(1.dp).clip(RoundedCornerShape(10.dp))
+        modifier.height(cellHeight()).padding(1.dp).clip(RoundedCornerShape(12.dp))
             .background(if (isSelected) c.accent.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick).padding(top = 3.dp, start = 2.dp, end = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(24.dp).clip(CircleShape).background(if (isToday) c.accent else Color.Transparent),
+            Modifier.size(25.dp).clip(CircleShape).background(if (isToday) c.accent else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
-            Text(d.dayOfMonth.toString(), fontSize = 12.5.sp, fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+            Text(d.dayOfMonth.toString(), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = when { isToday -> c.onAccent; !inMonth -> c.textSecondary.copy(alpha = 0.45f); weekend -> c.textSecondary; else -> c.text })
         }
         Spacer(Modifier.height(2.dp))
@@ -259,9 +257,8 @@ private fun DayCell(d: LocalDate, inMonth: Boolean, isToday: Boolean, isSelected
 
 // =================== Agenda ===================
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AgendaScreen(padding: PaddingValues) {
+fun AgendaScreen() {
     val nav = LocalNav.current
     val c = Palette.colors
     val today = LocalNow.current.toLocalDate()
@@ -269,46 +266,70 @@ fun AgendaScreen(padding: PaddingValues) {
     val from = if (past) today.minusDays(60) else today
     val days by load(past) { repo.byDay(from, today.plusDays(365)) }
     val state = rememberLazyListState()
+    val bar = with(LocalDensity.current) { 44.dp.toPx() }
+    // La petite barre du haut dit de quel jour sont les lignes affichées
+    val shown by remember(state) {
+        derivedStateOf {
+            val k = state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > bar }?.key as? String
+            k?.takeIf { it.startsWith("d") || it.startsWith("e") }?.drop(1)?.substringBefore('/')?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        }
+    }
 
-    Column(Modifier.fillMaxSize()) {
-        TabHeader("Agenda", sub = "Les 12 prochains mois")
-        val data = days ?: return@Column
-        val nonEmpty = data.filter { (d, l) -> l.isNotEmpty() || d == today }
-        if (nonEmpty.values.all { it.isEmpty() }) {
-            EmptyHint("Rien de prévu", "Touchez + pour ajouter un rendez-vous, ou importez votre agenda Google, Proton ou Apple dans l'onglet Calendriers.", Icons.Default.EventAvailable)
-            return@Column
+    val data = days
+    val nonEmpty = remember(data, today) { data.orEmpty().filter { (d, l) -> l.isNotEmpty() || d == today } }
+    val nothing = data != null && nonEmpty.values.all { it.isEmpty() }
+    TitledList(shown?.let { Fmt.dayTitle(it, today) } ?: "Agenda", state = state) {
+        item { TabHeader("Agenda", sub = "Les 12 prochains mois") }
+        if (data == null) return@TitledList
+        if (nothing) {
+            item { EmptyHint("Rien de prévu", "Touchez + pour ajouter un rendez-vous, ou importez votre agenda Google, Proton ou Apple dans l'onglet Calendriers.", Icons.Rounded.EventAvailable) }
+            return@TitledList
         }
-        LazyColumn(state = state, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { TextButton({ past = !past }) { Text(if (past) "Masquer les jours passés" else "Voir les 2 derniers mois", color = c.accent) } }
-            var lastMonth: YearMonth? = null
-            for ((d, list) in nonEmpty) {
-                val ym = YearMonth.from(d)
-                if (ym != lastMonth) {
-                    val label = Fmt.monthYear(d)
-                    item(key = "m$ym") { Text(label, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(top = 10.dp)) }
-                    lastMonth = ym
-                }
-                stickyHeader(key = "d$d") {
-                    Row(Modifier.fillMaxWidth().background(c.background).clickable { nav.show(d) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(34.dp).clip(CircleShape).background(if (d == today) c.accent else c.field), contentAlignment = Alignment.Center) {
-                            Text(d.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = if (d == today) c.onAccent else c.text, fontSize = 14.sp)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(Fmt.dayTitle(d, today), style = MaterialTheme.typography.labelLarge,
-                            color = if (d == today) c.accent else c.textSecondary)
-                    }
-                }
-                if (list.isEmpty()) item(key = "e$d") { Text("Rien de prévu aujourd'hui.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(start = 44.dp)) }
-                items(list, key = { "$d/${it.key}" }) { OccRow(it, d) }
+        item { TextButton({ past = !past }, Modifier.padding(start = 16.dp, top = 4.dp)) { Text(if (past) "Masquer les jours passés" else "Voir les 2 derniers mois") } }
+        var lastMonth: YearMonth? = null
+        for ((d, list) in nonEmpty) {
+            val ym = YearMonth.from(d)
+            if (ym != lastMonth) {
+                val label = Fmt.monthYear(d)
+                item(key = "m$ym") { SectionLabel(label) }
+                lastMonth = ym
             }
+            item(key = "d$d") {
+                Row(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { nav.show(d) }.padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(if (d == today) c.accent else c.card), contentAlignment = Alignment.Center) {
+                        Text(d.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = if (d == today) c.onAccent else c.text, fontSize = 15.sp, lineHeight = 19.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(Fmt.dayTitle(d, today), style = MaterialTheme.typography.labelLarge, color = if (d == today) c.accent else c.textSecondary)
+                }
+            }
+            if (list.isEmpty()) item(key = "e$d") { NothingRow("Rien de prévu aujourd'hui.") }
+            itemsIndexed(list, key = { _, o -> "d$d/${o.key}" }) { i, o -> OccRow(o, d, first = i == 0, last = i == list.lastIndex) }
         }
-        LaunchedEffect(past) { if (past) { val i = nonEmpty.keys.indexOfFirst { it >= today }; if (i > 0) state.scrollToItem(i) } }
+    }
+    // Jours passés demandés : on reste sur aujourd'hui, le passé est au-dessus
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(past, data) {
+        if (!past) { placed = false; return@LaunchedEffect }
+        // Les données d'avant restent affichées le temps de charger les nouvelles : on attend celles qui remontent au passé
+        if (placed || data == null || data.keys.none { it < today }) return@LaunchedEffect
+        placed = true
+        var i = 2; var m: YearMonth? = null
+        for ((d, list) in nonEmpty) {
+            if (YearMonth.from(d) != m) { m = YearMonth.from(d); i++ }
+            if (d >= today) break
+            i += 1 + list.size
+        }
+        state.scrollToItem(i, -bar.toInt())
     }
 }
 
 // =================== Jour ===================
 
 internal val HOUR: Dp = 60.dp
+
+/** Feuille blanche des heures : arrondie en haut, elle va jusqu'en bas de l'écran. */
+internal val SheetTop = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 
 @Composable
 fun DayScreen(padding: PaddingValues) {
@@ -323,10 +344,7 @@ fun DayScreen(padding: PaddingValues) {
     }
     Column(Modifier.fillMaxSize()) {
         TabHeader(Fmt.dayTitle(nav.day, today), sub = if (nav.day == today || nav.day == today.plusDays(1) || nav.day == today.minusDays(1)) Fmt.dayLong(nav.day, today) else null,
-            showToday = nav.day != today, onToday = { nav.day = today }) {
-            IconButton({ nav.day = nav.day.minusDays(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Jour précédent", tint = c.text) }
-            IconButton({ nav.day = nav.day.plusDays(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Jour suivant", tint = c.text) }
-        }
+            showToday = nav.day != today, onToday = { nav.day = today })
         WeekStrip(nav.day, today) { nav.day = it }
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
             DayTimeline(today.plusDays((page - MID).toLong()), padding)
@@ -340,20 +358,24 @@ private fun WeekStrip(day: LocalDate, today: LocalDate, onDay: (LocalDate) -> Un
     val c = Palette.colors
     val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val data by load(monday) { repo.byDay(monday, monday.plusDays(6)) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Arrow(false, "Jour précédent", 32.dp) { onDay(day.minusDays(1)) }
         for (i in 0 until 7) {
             val d = monday.plusDays(i.toLong())
             val sel = d == day
+            val n = data?.get(d)?.size ?: 0
             Column(
-                Modifier.weight(1f).padding(2.dp).clip(RoundedCornerShape(12.dp)).background(if (sel) c.accent else Color.Transparent).clickable { onDay(d) }.padding(vertical = 6.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(sel, role = Role.Tab) { onDay(d) }.semantics { contentDescription = Fmt.dayLong(d, today) }.padding(vertical = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(listOf("L", "M", "M", "J", "V", "S", "D")[i], style = MaterialTheme.typography.labelSmall, color = if (sel) c.onAccent else c.textSecondary)
-                Text(d.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = when { sel -> c.onAccent; d == today -> c.accent; else -> c.text })
-                val n = data?.get(d)?.size ?: 0
-                Box(Modifier.size(5.dp).clip(CircleShape).background(if (n > 0) (if (sel) c.onAccent else c.accent) else Color.Transparent))
+                Text(listOf("L", "M", "M", "J", "V", "S", "D")[i], style = MaterialTheme.typography.labelSmall, color = if (sel) c.text else c.textSecondary)
+                Box(Modifier.padding(vertical = 3.dp).size(34.dp).clip(CircleShape).background(if (sel) c.accent else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Text(d.dayOfMonth.toString(), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = when { sel -> c.onAccent; d == today -> c.accent; else -> c.text })
+                }
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (n > 0) c.accent else Color.Transparent))
             }
         }
+        Arrow(true, "Jour suivant", 32.dp) { onDay(day.plusDays(1)) }
     }
 }
 
@@ -376,16 +398,16 @@ private fun DayTimeline(day: LocalDate, padding: PaddingValues) {
     val all = list.orEmpty()
     val allDay = all.filter { it.allDay || (it.multiDay && it.start.toLocalDate() != day && it.lastDay != day) }
     val timed = all - allDay.toSet()
-    Column(Modifier.fillMaxSize()) {
-        if (allDay.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxSize().clip(SheetTop).background(c.card)) {
+        if (allDay.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             allDay.forEach { o ->
-                Text(o.title, Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(o.color))
-                    .clickable(enabled = o.cal.id != -1L) { nav.push(Route.EventView(o.event.id, o.start)) }.padding(horizontal = 10.dp, vertical = 5.dp),
+                Text(o.title, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(o.color))
+                    .clickable(enabled = o.cal.id != -1L) { nav.push(Route.EventView(o.event.id, o.start)) }.padding(horizontal = 12.dp, vertical = 7.dp),
                     color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(HOUR * 24 + padding.calculateBottomPadding() + 80.dp)
+            BoxWithConstraints(Modifier.padding(top = 10.dp).fillMaxWidth().height(HOUR * 24 + padding.calculateBottomPadding() + 80.dp)
                 .pointerInput(day) {
                     detectTapGestures { pos ->
                         val minutes = (pos.y / hourPx * 60).toInt().coerceIn(0, 23 * 60 + 30)
@@ -398,7 +420,7 @@ private fun DayTimeline(day: LocalDate, padding: PaddingValues) {
                     Row(Modifier.offset(y = HOUR * h).fillMaxWidth().height(HOUR)) {
                         Text(if (h == 0) "" else "${h}h", Modifier.width(gutter).offset(y = (-7).dp).padding(end = 8.dp), textAlign = TextAlign.End,
                             style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
+                        Box(Modifier.fillMaxWidth().height(.5.dp).background(c.separator))
                     }
                 }
                 // Évènements, en colonnes quand ils se chevauchent
@@ -411,7 +433,7 @@ private fun DayTimeline(day: LocalDate, padding: PaddingValues) {
                     val col = Color(b.occ.color)
                     Column(
                         Modifier.offset(x = gutter + colW * b.col, y = top).width(colW - 2.dp).height(h - 2.dp)
-                            .clip(RoundedCornerShape(8.dp)).background(col.copy(alpha = 0.22f))
+                            .clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = 0.2f))
                             .clickable { nav.push(Route.EventView(b.occ.event.id, b.occ.start)) },
                     ) {
                         Row(Modifier.fillMaxSize()) {

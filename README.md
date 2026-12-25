@@ -56,7 +56,7 @@ d'habitude » la retire.
 - **Jours fériés** français, calculés sans Internet.
 - **Recherche** dans les titres, lieux et notes.
 - **4 widgets** : prochain rendez-vous (petit, il en montre plus si on l'agrandit), aujourd'hui (une bande), agenda (défile), mois. Ajout en un geste depuis Réglages › Widgets.
-- Thème clair ou sombre, numéros de semaine, durée par défaut.
+- Apparence claire, sombre ou comme le téléphone, numéros de semaine, durée par défaut. Sur un grand écran (tablette, pliant ouvert), les onglets passent dans une colonne à gauche.
 
 ## Google, Proton, Apple
 

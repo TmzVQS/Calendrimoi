@@ -1,5 +1,12 @@
 package app.calendrimoi.ui
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,62 +15,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PhoneIphone
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.IosShare
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.SyncAlt
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import app.calendrimoi.data.Cal
 import app.calendrimoi.data.CalColors
 import app.calendrimoi.data.CalKind
@@ -149,7 +114,7 @@ private fun ImportDialog(r: Ics.Result, fileName: String, onDone: () -> Unit) {
                 Text("Où les ranger ?", color = c.textSecondary)
                 Spacer(Modifier.height(8.dp))
                 ChipFlow {
-                    Chip("Nouveau : « $name »", target == 0L, { target = 0L }, icon = Icons.Default.Add)
+                    Chip("Nouveau : « $name »", target == 0L, { target = 0L }, icon = Icons.Rounded.Add)
                     cals.forEach { cal -> CalChip(cal, target == cal.id) { target = cal.id } }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -174,7 +139,7 @@ private fun ImportDialog(r: Ics.Result, fileName: String, onDone: () -> Unit) {
 // =================== Onglet Calendriers ===================
 
 @Composable
-fun CalendarsScreen(padding: PaddingValues) {
+fun CalendarsScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Palette.colors
@@ -186,54 +151,57 @@ fun CalendarsScreen(padding: PaddingValues) {
     var holidays by remember { mutableStateOf(app.prefs.showHolidays) }
     val importFile = rememberIcsImport()
 
-    Column(Modifier.fillMaxSize()) {
-        TabHeader("Calendriers", sub = "Les vôtres, et ceux importés")
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 88.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!app.backup.hasPassword && counts.orEmpty().values.sum() > 0) item {
-                MvCard(color = c.warn.copy(alpha = 0.14f), onClick = { nav.push(Route.Sub(Page.BACKUP)) }) {
-                    Text("Activez la sauvegarde", style = MaterialTheme.typography.titleMedium, color = c.text)
-                    Text("Un fichier chiffré, mis à jour tout seul : si vous changez de téléphone ou supprimez l'appli, vous retrouvez tout.",
-                        style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                }
+    val side = Modifier.padding(horizontal = 16.dp)
+    TitledList("Calendriers", spacing = 12.dp) {
+        item { TabHeader("Calendriers", sub = "Les vôtres, et ceux importés") }
+        if (!app.backup.hasPassword && counts.orEmpty().values.sum() > 0) item {
+            MenuCard(side) {
+                MenuRow(Icons.Rounded.Backup, Tint.orange, "Activez la sauvegarde", "Un fichier chiffré, mis à jour tout seul : si vous changez de téléphone ou supprimez l'appli, vous retrouvez tout.") { nav.push(Route.Sub(Page.BACKUP)) }
             }
-            item {
-                MvCard {
+        }
+        item {
+            Column {
+                MenuCard(side, inset = 52.dp) {
                     val list = cals.orEmpty()
-                    if (list.isEmpty()) Text("Aucun calendrier pour l'instant.", color = c.textSecondary)
+                    if (list.isEmpty()) Text("Aucun calendrier pour l'instant.", color = c.textSecondary, modifier = Modifier.padding(16.dp))
                     list.forEach { cal -> CalRow(cal, counts?.get(cal.id) ?: 0) }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (holidays) Color(0xFF8D93A6) else c.field)
-                            .clickable { holidays = !holidays; app.prefs.showHolidays = holidays; app.repo.changed(notify = false); scope.launch { app.refreshWidgets() } },
-                            contentAlignment = Alignment.Center) { if (holidays) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
-                        Spacer(Modifier.width(12.dp))
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ShowDot(holidays, Color(0xFF7C8296), "Jours fériés") { holidays = !holidays; app.prefs.showHolidays = holidays; app.repo.changed(notify = false); scope.launch { app.refreshWidgets() } }
                         Column(Modifier.weight(1f)) {
-                            Text("Jours fériés", style = MaterialTheme.typography.bodyLarge, color = c.text)
+                            Text("Jours fériés", color = if (holidays) c.text else c.textSecondary)
                             Text("France, calculés sans Internet", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                         }
                     }
                 }
+                Footnote("Astuce : touchez la pastille de couleur pour masquer un calendrier sans le supprimer.", side)
             }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Importer ou relier un agenda", { nav.push(Route.Connect) }, icon = Icons.Default.SyncAlt)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SecondaryButton("Nouveau", { nav.push(Route.CalendarEdit(0)) }, Modifier.weight(1f), icon = Icons.Default.Add)
-                        SecondaryButton("Fichier .ics", importFile, Modifier.weight(1f), icon = Icons.Default.Description)
+        }
+        item {
+            MenuCard(side) {
+                MenuRow(Icons.Rounded.SyncAlt, Tint.blue, "Importer ou relier un agenda", "Google, Proton, Apple, Outlook, lien iCal…") { nav.push(Route.Connect) }
+                MenuRow(Icons.Rounded.Add, Tint.indigo, "Nouveau calendrier") { nav.push(Route.CalendarEdit(0)) }
+                MenuRow(Icons.Rounded.Description, Tint.gray, "Ouvrir un fichier .ics") { importFile() }
+                if (cals.orEmpty().any { it.kind != CalKind.LOCAL }) MenuRow(Icons.Rounded.Sync, Tint.teal, if (syncing) "Synchronisation…" else "Synchroniser maintenant") {
+                    if (!syncing) { syncing = true; scope.launch { val err = app.syncAll(force = true); syncing = false; nav.say(if (err == 0) "Tout est à jour" else "$err calendrier(s) n'ont pas pu être mis à jour") } }
+                }
+                if (cals.orEmpty().isNotEmpty()) MenuRow(Icons.Rounded.IosShare, Tint.violet, "Exporter tous mes calendriers (.ics)") {
+                    scope.launch {
+                        val f = withContext(Dispatchers.IO) { app.transfer.exportCalendars(app.repo.calendars()) }
+                        share(ctx, f, "text/calendar", null, "Calendrimoi")
                     }
-                    if (cals.orEmpty().any { it.kind != CalKind.LOCAL }) SecondaryButton(if (syncing) "Synchronisation…" else "Synchroniser maintenant", {
-                        if (!syncing) { syncing = true; scope.launch { val err = app.syncAll(force = true); syncing = false; nav.say(if (err == 0) "Tout est à jour" else "$err calendrier(s) n'ont pas pu être mis à jour") } }
-                    }, icon = Icons.Default.Sync)
-                    if (cals.orEmpty().isNotEmpty()) SecondaryButton("Exporter tous mes calendriers (.ics)", {
-                        scope.launch {
-                            val f = withContext(Dispatchers.IO) { app.transfer.exportCalendars(app.repo.calendars()) }
-                            share(ctx, f, "text/calendar", null, "Calendrimoi")
-                        }
-                    }, icon = Icons.Default.IosShare)
                 }
             }
-            item {
-                Text("Astuce : touchez la pastille de couleur pour masquer un calendrier sans le supprimer.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-            }
+        }
+    }
+}
+
+/** Pastille ronde à cocher : affiche ou masque un calendrier. */
+@Composable
+private fun ShowDot(on: Boolean, color: Color, name: String, onClick: () -> Unit) {
+    val c = Palette.colors
+    Box(Modifier.size(48.dp).clip(CircleShape).toggleable(on, role = Role.Checkbox) { onClick() }.semantics { contentDescription = "$name, ${if (on) "affiché" else "masqué"}" }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(25.dp).then(if (on) Modifier.background(color, CircleShape) else Modifier.border(1.7.dp, c.textSecondary, CircleShape)), contentAlignment = Alignment.Center) {
+            if (on) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(17.dp))
         }
     }
 }
@@ -243,17 +211,12 @@ private fun CalRow(cal: Cal, count: Int) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Palette.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { nav.push(Route.CalendarEdit(cal.id)) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (cal.visible) Color(cal.color) else c.field)
-            .clickable(onClickLabel = if (cal.visible) "Masquer" else "Afficher") { app.repo.saveCalendar(cal.copy(visible = !cal.visible)) }
-            .semantics { contentDescription = if (cal.visible) "Affiché" else "Masqué" }, contentAlignment = Alignment.Center) {
-            if (cal.visible) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
-        }
-        Spacer(Modifier.width(12.dp))
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.push(Route.CalendarEdit(cal.id)) }.padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        ShowDot(cal.visible, Color(cal.color), cal.name) { app.repo.saveCalendar(cal.copy(visible = !cal.visible)) }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(cal.name, style = MaterialTheme.typography.bodyLarge, color = if (cal.visible) c.text else c.textSecondary, fontWeight = FontWeight.Medium)
-                if (cal.id == app.repo.defaultCalendar()?.id) { Spacer(Modifier.width(6.dp)); Text("par défaut", style = MaterialTheme.typography.labelSmall, color = c.accent) }
+                Text(cal.name, Modifier.weight(1f, fill = false), color = if (cal.visible) c.text else c.textSecondary)
+                if (cal.id == app.repo.defaultCalendar()?.id) { Spacer(Modifier.width(8.dp)); Tag("par défaut", c.accent) }
             }
             val status = when (cal.kind) {
                 CalKind.LOCAL -> "Sur ce téléphone · $count évènement${if (count > 1) "s" else ""}"
@@ -263,9 +226,9 @@ private fun CalRow(cal: Cal, count: Int) {
             Text(status, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             if (cal.syncError.isNotBlank()) Text(cal.syncError, style = MaterialTheme.typography.bodySmall, color = c.bad)
         }
-        Icon(when (cal.kind) { CalKind.LOCAL -> Icons.Default.PhoneAndroid; CalKind.DEVICE -> Icons.Default.CloudSync; CalKind.SUBSCRIPTION -> Icons.Default.Link }, null,
-            tint = c.textSecondary, modifier = Modifier.size(18.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.textSecondary)
+        Icon(when (cal.kind) { CalKind.LOCAL -> Icons.Rounded.PhoneAndroid; CalKind.DEVICE -> Icons.Rounded.CloudSync; CalKind.SUBSCRIPTION -> Icons.Rounded.Link }, null,
+            tint = c.textSecondary, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+        Spacer(Modifier.width(2.dp)); Chevron()
     }
 }
 
@@ -299,15 +262,10 @@ fun CalendarEditScreen(id: Long, padding: PaddingValues) {
             MvCard {
                 Field(name, { name = it }, "Nom", placeholder = "Perso, Travail, Famille…")
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CalColors.all.take(6).forEach { col -> ColorSwatch(col, color == col, null) { color = col } } }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CalColors.all.drop(6).forEach { col -> ColorSwatch(col, color == col, null) { color = col } } }
-                if (existing == null || existing.canEdit) {
-                    Spacer(Modifier.height(8.dp))
-                    SwitchRow("Calendrier par défaut", "Pour les nouveaux évènements", isDefault) { isDefault = it }
-                }
+                ColorPicker(CalColors.all, color) { it?.let { v -> color = v } }
             }
         }
+        if (existing == null || existing.canEdit) item { MenuCard { SwitchRow("Calendrier par défaut", "Pour les nouveaux évènements", isDefault) { isDefault = it } } }
         if (existing != null) item {
             MvCard {
                 Text(existing.origin, style = MaterialTheme.typography.titleMedium, color = c.text)
@@ -324,7 +282,7 @@ fun CalendarEditScreen(id: Long, padding: PaddingValues) {
                             withContext(Dispatchers.IO) { app.repo.calendar(id)?.let { if (it.kind == CalKind.DEVICE) app.device.sync(it) else app.transfer.refresh(it) } }
                             app.repo.changed(setOf(id), notify = false); busy = false; nav.say("Synchronisé")
                         } }
-                    }, icon = Icons.Default.Sync)
+                    }, icon = Icons.Rounded.Sync)
                 }
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton("Exporter ce calendrier (.ics)", {
@@ -332,14 +290,14 @@ fun CalendarEditScreen(id: Long, padding: PaddingValues) {
                         val f = withContext(Dispatchers.IO) { app.transfer.exportCalendars(listOf(existing)) }
                         share(ctx, f, "text/calendar", null, existing.name)
                     }
-                }, icon = Icons.Default.IosShare)
+                }, icon = Icons.Rounded.IosShare)
             }
         }
         item {
-            PrimaryButton(if (existing == null) "Créer" else "Enregistrer", { save() }, icon = Icons.Default.Check)
+            PrimaryButton(if (existing == null) "Créer" else "Enregistrer", { save() }, icon = Icons.Rounded.Check)
             if (existing != null) {
                 Spacer(Modifier.height(8.dp))
-                SecondaryButton(if (existing.kind == CalKind.LOCAL) "Supprimer ce calendrier" else "Retirer de Calendrimoi", { askDelete = true }, color = c.bad)
+                DangerButton(if (existing.kind == CalKind.LOCAL) "Supprimer ce calendrier" else "Retirer de Calendrimoi", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { askDelete = true }
             }
         }
     }
@@ -369,13 +327,17 @@ fun ConnectScreen(padding: PaddingValues) {
             Text("Calendrimoi fonctionne très bien seul, hors ligne. Vous pouvez aussi y retrouver vos agendas existants : choisissez d'où ils viennent.",
                 style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
         }
-        item { SourceCard(Icons.Default.CalendarMonth, Color(0xFF1A73E8), "Google Agenda", "Relié dans les deux sens par votre compte Google") { nav.push(Route.Guide(Source.GOOGLE)) } }
-        item { SourceCard(Icons.Default.Lock, Color(0xFF6D4AFF), "Proton Calendar", "Par un lien de partage ou un fichier") { nav.push(Route.Guide(Source.PROTON)) } }
-        item { SourceCard(Icons.Default.PhoneIphone, Color(0xFF555A64), "Calendrier d'Apple (iCloud)", "Par DAVx5, un lien public ou un fichier") { nav.push(Route.Guide(Source.APPLE)) } }
-        item { SourceCard(Icons.Default.Email, Color(0xFF0F6CBD), "Outlook (Microsoft)", "Par l'appli Outlook, un lien publié ou un fichier") { nav.push(Route.Guide(Source.OUTLOOK)) } }
-        item { SourceCard(Icons.Default.PhoneAndroid, Color(0xFF00897B), "Agendas déjà sur ce téléphone", "Comptes ajoutés dans Android, DAVx5, Outlook…") { nav.push(Route.DeviceLink) } }
-        item { SourceCard(Icons.Default.Public, Color(0xFFF57C00), "Autre lien iCal (webcal)", "Club, école, équipe de sport, jours de collecte…") { nav.push(Route.Subscribe(Source.OTHER)) } }
-        item { SourceCard(Icons.Default.Description, Color(0xFF546E7A), "Fichier .ics", "Exporté depuis n'importe quel agenda") { importFile() } }
+        item {
+            MenuCard {
+                MenuRow(Icons.Rounded.CalendarMonth, Color(0xFF1A73E8), "Google Agenda", "Relié dans les deux sens par votre compte Google") { nav.push(Route.Guide(Source.GOOGLE)) }
+                MenuRow(Icons.Rounded.Lock, Color(0xFF6D4AFF), "Proton Calendar", "Par un lien de partage ou un fichier") { nav.push(Route.Guide(Source.PROTON)) }
+                MenuRow(Icons.Rounded.PhoneIphone, Color(0xFF555A64), "Calendrier d'Apple (iCloud)", "Par DAVx5, un lien public ou un fichier") { nav.push(Route.Guide(Source.APPLE)) }
+                MenuRow(Icons.Rounded.Email, Color(0xFF0F6CBD), "Outlook (Microsoft)", "Par l'appli Outlook, un lien publié ou un fichier") { nav.push(Route.Guide(Source.OUTLOOK)) }
+                MenuRow(Icons.Rounded.PhoneAndroid, Color(0xFF00897B), "Agendas déjà sur ce téléphone", "Comptes ajoutés dans Android, DAVx5, Outlook…") { nav.push(Route.DeviceLink) }
+                MenuRow(Icons.Rounded.Public, Color(0xFFF57C00), "Autre lien iCal (webcal)", "Club, école, équipe de sport, jours de collecte…") { nav.push(Route.Subscribe(Source.OTHER)) }
+                MenuRow(Icons.Rounded.Description, Color(0xFF546E7A), "Fichier .ics", "Exporté depuis n'importe quel agenda") { importFile() }
+            }
+        }
         item {
             MvCard {
                 SectionTitle("Envoyer vers un autre agenda")
@@ -387,22 +349,17 @@ fun ConnectScreen(padding: PaddingValues) {
                         val f = withContext(Dispatchers.IO) { app.transfer.exportCalendars(app.repo.calendars()) }
                         share(ctx, f, "text/calendar", null, "Calendrimoi")
                     }
-                }, icon = Icons.Default.IosShare)
+                }, icon = Icons.Rounded.IosShare)
             }
         }
     }
 }
 
 @Composable
-private fun SourceCard(icon: ImageVector, tint: Color, title: String, sub: String, onClick: () -> Unit) {
-    MvCard(onClick = onClick) { RowItem(title, sub, icon, tint, onClick = onClick) }
-}
-
-@Composable
 private fun Step(n: Int, text: String) {
     val c = Palette.colors
-    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(22.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(26.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
             Text(n.toString(), style = MaterialTheme.typography.labelMedium, color = c.accent, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
@@ -414,10 +371,9 @@ private fun Step(n: Int, text: String) {
 private fun Option(title: String, badge: String?, content: @Composable () -> Unit) {
     val c = Palette.colors
     MvCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.weight(1f))
-            if (badge != null) Text(badge, style = MaterialTheme.typography.labelSmall, color = c.accent,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = c.text)
+            if (badge != null) Tag(badge, c.accent)
         }
         Spacer(Modifier.height(6.dp))
         content()
@@ -437,7 +393,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Text("Si votre compte Google est ajouté au téléphone (Paramètres › Comptes), ses agendas apparaissent dans la liste. " +
                             "Ce que vous ajoutez ou changez dans Calendrimoi part dans Google Agenda, et inversement.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                         Spacer(Modifier.height(10.dp))
-                        PrimaryButton("Choisir mes agendas Google", { nav.push(Route.DeviceLink) }, icon = Icons.Default.CloudSync)
+                        PrimaryButton("Choisir mes agendas Google", { nav.push(Route.DeviceLink) }, icon = Icons.Rounded.CloudSync)
                         Spacer(Modifier.height(6.dp))
                         Text("Téléphone sans services Google (GrapheneOS…) : ajoutez le compte avec DAVx5, ou utilisez le lien secret ci-dessous.",
                             style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
@@ -449,7 +405,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(2, "À gauche, cliquez sur votre agenda, puis descendez à « Intégrer l'agenda ».")
                         Step(3, "Copiez « Adresse secrète au format iCal » et envoyez-la sur ce téléphone.")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.GOOGLE)) }, icon = Icons.Default.ContentPaste)
+                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.GOOGLE)) }, icon = Icons.Rounded.ContentPaste)
                     }
                 }
                 item {
@@ -457,7 +413,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(1, "calendar.google.com › Paramètres › Importer et exporter › Exporter.")
                         Step(2, "Vous recevez un .zip : ouvrez-le, il contient un fichier .ics par agenda.")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Default.Description)
+                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Rounded.Description)
                     }
                 }
             }
@@ -474,7 +430,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(2, "Dans « Partager avec n'importe qui », créez un lien. Choisissez « Voir tous les détails » pour voir les titres.")
                         Step(3, "Copiez le lien, puis collez-le ici.")
                         Spacer(Modifier.height(8.dp))
-                        PrimaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.PROTON)) }, icon = Icons.Default.ContentPaste)
+                        PrimaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.PROTON)) }, icon = Icons.Rounded.ContentPaste)
                     }
                 }
                 item {
@@ -482,7 +438,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(1, "Sur calendar.proton.me : Paramètres › Calendriers › votre agenda › Exporter.")
                         Step(2, "Choisissez le fichier ici. Réimporter plus tard met à jour sans doublon.")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Default.Description)
+                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Rounded.Description)
                     }
                 }
                 item {
@@ -500,7 +456,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(3, "Dans DAVx5 : ajouter un compte › URL https://caldav.icloud.com, votre identifiant Apple et ce mot de passe.")
                         Step(4, "Revenez ici : vos agendas iCloud sont dans « Agendas du téléphone ».")
                         Spacer(Modifier.height(8.dp))
-                        PrimaryButton("Agendas du téléphone", { nav.push(Route.DeviceLink) }, icon = Icons.Default.CloudSync)
+                        PrimaryButton("Agendas du téléphone", { nav.push(Route.DeviceLink) }, icon = Icons.Rounded.CloudSync)
                     }
                 }
                 item {
@@ -508,14 +464,14 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(1, "Sur iPhone : Calendrier › Calendriers › (i) à côté de l'agenda.")
                         Step(2, "Activez « Calendrier public », puis « Partager le lien » et envoyez-le sur ce téléphone.")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.APPLE)) }, icon = Icons.Default.ContentPaste)
+                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.APPLE)) }, icon = Icons.Rounded.ContentPaste)
                     }
                 }
                 item {
                     Option("Fichier .ics", "Une seule fois") {
                         Step(1, "Sur Mac : Calendrier › sélectionnez l'agenda › Fichier › Exporter › Exporter…")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Default.Description)
+                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Rounded.Description)
                     }
                 }
                 item {
@@ -532,7 +488,7 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(2, "Dans Outlook : Paramètres › votre compte › activez « Synchroniser les calendriers ».")
                         Step(3, "Revenez ici : vos agendas Outlook sont dans « Agendas du téléphone ».")
                         Spacer(Modifier.height(8.dp))
-                        PrimaryButton("Agendas du téléphone", { nav.push(Route.DeviceLink) }, icon = Icons.Default.CloudSync)
+                        PrimaryButton("Agendas du téléphone", { nav.push(Route.DeviceLink) }, icon = Icons.Rounded.CloudSync)
                     }
                 }
                 item {
@@ -541,18 +497,18 @@ fun GuideScreen(source: Source, padding: PaddingValues) {
                         Step(2, "Dans « Publier un calendrier », choisissez l'agenda et « Peut afficher tous les détails », puis Publier.")
                         Step(3, "Copiez le lien ICS, puis collez-le ici.")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.OUTLOOK)) }, icon = Icons.Default.ContentPaste)
+                        SecondaryButton("Coller le lien", { nav.push(Route.Subscribe(Source.OUTLOOK)) }, icon = Icons.Rounded.ContentPaste)
                     }
                 }
                 item {
                     Option("Fichier .ics", "Une seule fois") {
                         Step(1, "Outlook sur ordinateur : Fichier › Enregistrer le calendrier (format .ics).")
                         Spacer(Modifier.height(8.dp))
-                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Default.Description)
+                        SecondaryButton("Choisir le fichier .ics", importFile, icon = Icons.Rounded.Description)
                     }
                 }
             }
-            Source.OTHER -> item { SecondaryButton("Choisir un fichier .ics", importFile, icon = Icons.Default.Description) }
+            Source.OTHER -> item { SecondaryButton("Choisir un fichier .ics", importFile, icon = Icons.Rounded.Description) }
         }
     }
 }
@@ -587,14 +543,13 @@ fun DeviceLinkScreen(padding: PaddingValues) {
         }
         val list = devices.orEmpty()
         if (list.isEmpty()) item {
-            EmptyHint("Aucun agenda sur ce téléphone", "Ajoutez votre compte Google dans Paramètres › Comptes, ou un compte iCloud / CalDAV avec DAVx5, puis revenez ici.", Icons.Default.CalendarMonth)
+            EmptyHint("Aucun agenda sur ce téléphone", "Ajoutez votre compte Google dans Paramètres › Comptes, ou un compte iCloud / CalDAV avec DAVx5, puis revenez ici.", Icons.Rounded.CalendarMonth)
         }
         val groups = list.groupBy { app.device.accountLabel(it) }
         for ((account, cals) in groups) {
             item {
-                MvCard {
-                    Text(account, style = MaterialTheme.typography.titleMedium, color = c.text)
-                    Spacer(Modifier.height(4.dp))
+                GroupLabel(account, Modifier.offset(y = 4.dp))
+                MenuCard(inset = 42.dp) {
                     cals.forEach { d -> DeviceRow(d, linked?.get(d.id.toString()), busy == d.id) {
                         val existing = linked?.get(d.id.toString())
                         busy = d.id
@@ -617,7 +572,7 @@ fun DeviceLinkScreen(padding: PaddingValues) {
 @Composable
 private fun DeviceRow(d: DeviceCalendars.Device, linked: Cal?, busy: Boolean, onToggle: () -> Unit) {
     val c = Palette.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy, onClick = onToggle).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button, onClick = onToggle).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         ColorDot(Color(d.color or 0xFF000000.toInt()), 14)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -626,8 +581,8 @@ private fun DeviceRow(d: DeviceCalendars.Device, linked: Cal?, busy: Boolean, on
         }
         when {
             busy -> CircularProgressIndicator(Modifier.size(22.dp), color = c.accent, strokeWidth = 2.dp)
-            linked != null -> Text("Relié", color = c.good, style = MaterialTheme.typography.labelLarge)
-            else -> Text("Relier", color = c.accent, style = MaterialTheme.typography.labelLarge)
+            linked != null -> { Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = c.good); Spacer(Modifier.width(6.dp)); Text("Relié", color = c.good, style = MaterialTheme.typography.labelLarge) }
+            else -> Tag("Relier", c.accent)
         }
     }
 }
@@ -674,10 +629,10 @@ fun SubscribeScreen(source: Source, initialUrl: String, padding: PaddingValues) 
                 }, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 Spacer(Modifier.height(10.dp))
                 Field(url, { url = it; probe = null }, "Lien", singleLine = false, trailing = {
-                    androidx.compose.material3.IconButton({
+                    IconButton({
                         val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clip.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim()?.let { url = it; probe = null }
-                    }) { Icon(Icons.Default.ContentPaste, "Coller", tint = c.accent) }
+                    }) { Icon(Icons.Rounded.ContentPaste, "Coller", tint = c.accent) }
                 })
                 error?.let { Text(it, color = c.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
                 Spacer(Modifier.height(10.dp))
@@ -691,9 +646,7 @@ fun SubscribeScreen(source: Source, initialUrl: String, padding: PaddingValues) 
                     Spacer(Modifier.height(8.dp))
                     Field(name, { name = it }, "Nom dans Calendrimoi")
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CalColors.all.take(6).forEach { col -> ColorSwatch(col, color == col, null) { color = col } } }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CalColors.all.drop(6).forEach { col -> ColorSwatch(col, color == col, null) { color = col } } }
+                    ColorPicker(CalColors.all, color) { it?.let { v -> color = v } }
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(if (busy) "Abonnement…" else "S'abonner", {
                         val u = app.transfer.normalizeUrl(url) ?: return@PrimaryButton
@@ -706,7 +659,7 @@ fun SubscribeScreen(source: Source, initialUrl: String, padding: PaddingValues) 
                                 nav.say("Abonné à « ${name.ifBlank { "Abonnement" }} »")
                             } catch (t: Throwable) { error = t.message; busy = false }
                         }
-                    }, enabled = !busy, icon = Icons.Default.Check)
+                    }, enabled = !busy, icon = Icons.Rounded.Check)
                     Spacer(Modifier.height(6.dp))
                     Text("Il se recharge tout seul toutes les heures (quand il y a du réseau). Hors ligne, vous gardez la dernière version.",
                         style = MaterialTheme.typography.bodySmall, color = c.textSecondary)

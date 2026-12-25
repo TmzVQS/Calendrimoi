@@ -1,30 +1,21 @@
 package app.calendrimoi.ui
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -35,16 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,13 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.calendrimoi.data.Fmt
 import app.calendrimoi.data.Occ
 import kotlinx.coroutines.delay
@@ -104,10 +81,11 @@ fun WeekScreen(padding: PaddingValues) {
     }
     val monday = base.plusWeeks((pager.currentPage - MID).toLong())
     Column(Modifier.fillMaxSize()) {
-        TabHeader(weekRange(monday, today), sub = "Semaine ${monday.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}",
-            showToday = mondayOf(nav.day) != base, onToday = { nav.day = today }) {
-            IconButton({ nav.day = mondayOf(nav.day).minusWeeks(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Semaine précédente", tint = c.text) }
-            IconButton({ nav.day = mondayOf(nav.day).plusWeeks(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Semaine suivante", tint = c.text) }
+        TabHeader("Semaine ${monday.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", sub = Fmt.monthYear(monday), showToday = mondayOf(nav.day) != base, onToday = { nav.day = today })
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Arrow(false, "Semaine précédente") { nav.day = mondayOf(nav.day).minusWeeks(1) }
+            Text(weekRange(monday, today), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, color = c.text)
+            Arrow(true, "Semaine suivante") { nav.day = mondayOf(nav.day).plusWeeks(1) }
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
             WeekTimeline(base.plusWeeks((page - MID).toLong()), today, padding)
@@ -131,9 +109,9 @@ private fun WeekTimeline(monday: LocalDate, today: LocalDate, padding: PaddingVa
         scroll.scrollTo((h * hourPx).toInt())
     }
     val gutter = 40.dp
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().clip(SheetTop).background(c.card)) {
     // En-tête : jour et numéro (toucher : la journée)
-    Row(Modifier.fillMaxWidth().padding(end = 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 4.dp)) {
         Spacer(Modifier.width(gutter))
         days.forEach { d ->
             val isToday = d == today
@@ -162,7 +140,7 @@ private fun WeekTimeline(monday: LocalDate, today: LocalDate, padding: PaddingVa
         }
     }
     Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(HOUR * 24 + padding.calculateBottomPadding() + 80.dp)
+        BoxWithConstraints(Modifier.padding(top = 10.dp).fillMaxWidth().height(HOUR * 24 + padding.calculateBottomPadding() + 80.dp)
             .pointerInput(monday) {
                 detectTapGestures { pos ->
                     val colW = (size.width - gutter.toPx() - 4.dp.toPx()) / 7f
@@ -177,11 +155,11 @@ private fun WeekTimeline(monday: LocalDate, today: LocalDate, padding: PaddingVa
                 Row(Modifier.offset(y = HOUR * h).fillMaxWidth().height(HOUR)) {
                     Text(if (h == 0) "" else "${h}h", Modifier.width(gutter).offset(y = (-7).dp).padding(end = 6.dp), textAlign = TextAlign.End,
                         style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
+                    Box(Modifier.fillMaxWidth().height(.5.dp).background(c.separator))
                 }
             }
             // Séparations des jours
-            for (i in 1..6) Box(Modifier.offset(x = gutter + colW * i).width(1.dp).height(HOUR * 24).background(c.separator.copy(alpha = 0.5f)))
+            for (i in 1..6) Box(Modifier.offset(x = gutter + colW * i).width(.5.dp).height(HOUR * 24).background(c.separator.copy(alpha = c.separator.alpha * 0.6f)))
             days.forEachIndexed { i, d ->
                 val timed = data?.get(d).orEmpty().filter { !(it.allDay || (it.multiDay && it.start.toLocalDate() != d && it.lastDay != d)) }
                 for (b in layout(timed, d)) {
@@ -191,7 +169,7 @@ private fun WeekTimeline(monday: LocalDate, today: LocalDate, padding: PaddingVa
                     val col = Color(b.occ.color)
                     Box(
                         Modifier.offset(x = gutter + colW * i + w * b.col + 1.dp, y = top).width(w - 2.dp).height(h - 1.dp)
-                            .clip(RoundedCornerShape(5.dp)).background(col.copy(alpha = 0.25f))
+                            .clip(RoundedCornerShape(7.dp)).background(col.copy(alpha = 0.22f))
                             .clickable { nav.push(Route.EventView(b.occ.event.id, b.occ.start)) }
                             .semantics { contentDescription = "${b.occ.title}, ${Fmt.dayShort(d)} ${Fmt.range(b.occ)}" },
                     ) {
@@ -238,9 +216,9 @@ fun YearScreen(padding: PaddingValues) {
     }
     val year = today.year + (pager.currentPage - MID)
     Column(Modifier.fillMaxSize()) {
-        TabHeader(year.toString(), sub = "Touchez un mois pour l'ouvrir", showToday = year != today.year, onToday = { nav.day = today }) {
-            IconButton({ nav.day = LocalDate.of(year - 1, 1, 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Année précédente", tint = c.text) }
-            IconButton({ nav.day = LocalDate.of(year + 1, 1, 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Année suivante", tint = c.text) }
+        TabHeader(year.toString(), sub = "Touchez un mois", showToday = year != today.year, onToday = { nav.day = today }) {
+            Arrow(false, "Année précédente", 40.dp) { nav.day = LocalDate.of(year - 1, 1, 1) }
+            Arrow(true, "Année suivante", 40.dp) { nav.day = LocalDate.of(year + 1, 1, 1) }
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
             YearGrid(today.year + (page - MID), today, padding) { ym ->
@@ -267,14 +245,13 @@ private fun YearGrid(year: Int, today: LocalDate, padding: PaddingValues, onMont
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val nums = remember(measurer) { (1..31).map { measurer.measure(it.toString(), TextStyle(fontSize = 8.sp, lineHeight = 9.sp)) } }
     LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items((1..12).map { YearMonth.of(year, it) }) { ym ->
             val isCurrent = ym == YearMonth.from(today)
-            Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onMonth(ym) }.padding(4.dp)
+            Column(Modifier.clip(RoundedCornerShape(18.dp)).background(c.card).clickable { onMonth(ym) }.padding(horizontal = 7.dp, vertical = 9.dp).heightIn(min = 118.dp)
                 .semantics { contentDescription = Fmt.monthYear(ym.atDay(1)) }) {
-                Text(Fmt.month(ym.atDay(1)).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall,
-                    color = if (isCurrent) c.accent else c.text, fontWeight = FontWeight.Bold)
+                FitLabel(Fmt.month(ym.atDay(1)).replaceFirstChar { it.uppercase() }, MaterialTheme.typography.labelLarge, if (isCurrent) c.accent else c.text, modifier = Modifier.padding(start = 4.dp))
                 Spacer(Modifier.height(4.dp))
                 MiniMonth(ym, today, busy, holidays, nums)
             }

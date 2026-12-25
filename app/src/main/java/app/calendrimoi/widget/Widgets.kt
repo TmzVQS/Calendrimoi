@@ -69,10 +69,10 @@ import java.time.temporal.TemporalAdjusters
 
 /** Couleurs des widgets : suivent le thème clair / sombre du téléphone. */
 private object W {
-    val bg = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF191B22))
-    val card = ColorProvider(day = Color(0xFFF1F2F8), night = Color(0xFF242733))
-    val text = ColorProvider(day = Color(0xFF14171A), night = Color(0xFFF2F4F7))
-    val sub = ColorProvider(day = Color(0xFF5F6670), night = Color(0xFF9AA3AE))
+    val bg = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1C1C1E))
+    val card = ColorProvider(day = Color(0xFFF2F2F7), night = Color(0xFF2C2C2E))
+    val text = ColorProvider(day = Color(0xFF000000), night = Color(0xFFFFFFFF))
+    val sub = ColorProvider(day = Color(0xFF64646B), night = Color(0xFFAEAEB6))
     val accent = ColorProvider(day = Color(0xFF4A55D6), night = Color(0xFF9BA6FF))
     val onAccent = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF111640))
     val faint = ColorProvider(day = Color(0xFFB9BDC7), night = Color(0xFF4A505C))

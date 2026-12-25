@@ -1,54 +1,28 @@
 package app.calendrimoi.ui
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +42,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.calendrimoi.data.Cal
 import app.calendrimoi.data.Event
 import app.calendrimoi.data.Fmt
@@ -137,7 +110,7 @@ fun propose(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
+fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) = SheetColors {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Palette.colors
@@ -186,29 +159,34 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
         nav.push(Route.EventEdit(d))
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = c.background, dragHandle = null) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Nouvel évènement", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.weight(1f))
-                IconButton(onDismiss) { Icon(Icons.Default.Close, "Fermer", tint = c.textSecondary) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = c.background, contentColor = c.text, tonalElevation = 0.dp, shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
+        scrimColor = Color.Black.copy(alpha = .38f), dragHandle = null) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
+            Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Nouvel évènement", style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 27.sp), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+                Box(Modifier.size(40.dp).clip(CircleShape).background(c.field).clickable(role = Role.Button, onClick = onDismiss), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Fermer", Modifier.size(20.dp), tint = c.textSecondary) }
             }
-            OutlinedTextField(
-                value = field, onValueChange = { field = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text("Ex. : Dentiste mardi à 9h30 à Nice depuis Hyères", color = c.textSecondary) },
+            BasicTextField(
+                field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = false, maxLines = 4,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, color = c.text, fontWeight = FontWeight.Medium), cursorBrush = SolidColor(c.accent),
                 visualTransformation = Highlight(prop.parsed.spans, c.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
-                shape = RoundedCornerShape(16.dp), textStyle = MaterialTheme.typography.titleMedium,
-                trailingIcon = if (field.text.isNotEmpty()) ({ IconButton({ setText("") }) { Icon(Icons.Default.Close, "Effacer", tint = c.textSecondary) } }) else null,
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.separator, cursorColor = c.accent, focusedContainerColor = c.card, unfocusedContainerColor = c.card),
-            )
+            ) { inner ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.card).border(2.dp, c.accent, RoundedCornerShape(18.dp)).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
+                        if (field.text.isEmpty()) Text("Ex. : Dentiste mardi à 9h30 à Nice depuis Hyères", color = c.textSecondary)
+                        inner()
+                    }
+                    if (field.text.isNotEmpty()) SoftClose("Effacer") { setText("") }
+                }
+            }
 
             // Titres probables : « Mardi à 9h30 » → « Dentiste » si c'est l'habitude
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = c.accent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = c.accent, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (prop.title.isBlank()) (if (field.text.isBlank()) "Vos habitudes" else "C'est peut-être :") else "Compléter :",
                         style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
@@ -253,7 +231,8 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
             PrimaryButton(if (prop.title.isBlank()) "Ajouter (donnez un titre)" else "Ajouter", { add() }, enabled = prop.title.isNotBlank())
-            TextButton({ more() }, Modifier.fillMaxWidth()) { Text("Plus d'options (lieu, notes, rappels, répétition…)", color = c.accent) }
+            Spacer(Modifier.height(8.dp))
+            TextButton({ more() }, Modifier.fillMaxWidth()) { OneLine("Plus d'options (lieu, notes, rappels, répétition…)", max = 15.sp) }
         }
     }
 }
@@ -262,7 +241,8 @@ fun QuickAddSheet(req: QuickAddRequest, onDismiss: () -> Unit) {
 private fun SuggestionChip(text: String, sub: String?, onClick: () -> Unit) {
     val c = Palette.colors
     Column(
-        Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.12f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = c.accent, maxLines = 1)
         if (!sub.isNullOrBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 1)
@@ -274,11 +254,12 @@ fun CalChip(cal: Cal, selected: Boolean, onClick: () -> Unit) {
     val c = Palette.colors
     val col = Color(cal.color)
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(if (selected) col.copy(alpha = 0.18f) else c.field).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(if (selected) col.copy(alpha = 0.2f) else if (LocalInCard.current) c.field else c.card)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ColorDot(col, 10)
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(cal.name, style = MaterialTheme.typography.labelLarge, color = if (selected) c.text else c.textSecondary, maxLines = 1)
     }
 }
@@ -310,24 +291,24 @@ private fun Preview(p: Proposal, empty: Boolean) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Line(Icons.Default.Schedule, Fmt.full(p.allDay, p.start, p.end), Fmt.relative(p.start, p.end, p.allDay))
-        p.parsed.rrule?.let { Line(Icons.Default.Repeat, it.describe(p.start.toLocalDate()), null) }
+        Line(Icons.Rounded.Schedule, Fmt.full(p.allDay, p.start, p.end), Fmt.relative(p.start, p.end, p.allDay))
+        p.parsed.rrule?.let { Line(Icons.Rounded.Repeat, it.describe(p.start.toLocalDate()), null) }
         if (p.location.isNotBlank()) {
-            Line(Icons.Default.Place, p.location, null)
+            Line(Icons.Rounded.Place, p.location, null)
             // Temps de trajet : départ écrit (« depuis Hyères »), sinon départ habituel
             val app = LocalApp.current
             val from = p.parsed.departure.ifBlank { app.prefs.homeAddress }
             if (from.isNotBlank()) TripInfo(from, p.location, if (p.allDay) null else p.start, Travel.Mode.of(p.parsed.travelMode.ifBlank { app.prefs.travelMode }), debounceMs = 900)
-        } else if (p.parsed.departure.isNotBlank()) Line(Icons.Default.Place, "Départ : ${departureLabel(p.parsed.departure)} (ajoutez un lieu : « à Nice »)", null)
+        } else if (p.parsed.departure.isNotBlank()) Line(Icons.Rounded.Place, "Départ : ${departureLabel(p.parsed.departure)} (ajoutez un lieu : « à Nice »)", null)
         if (p.reminders.isNotEmpty()) {
-            Line(Icons.Default.NotificationsNone, p.reminders.joinToString(", ") { Fmt.reminder(it, p.allDay) }, null)
+            Line(Icons.Rounded.NotificationsNone, p.reminders.joinToString(", ") { Fmt.reminder(it, p.allDay) }, null)
             RemindersBlockedNote()
         }
-        if (p.fromHabit.isNotEmpty()) Line(Icons.AutoMirrored.Filled.Notes, "Comme d'habitude : " + p.fromHabit.joinToString(" · "), null)
+        if (p.fromHabit.isNotEmpty()) Line(Icons.AutoMirrored.Rounded.Notes, "Comme d'habitude : " + p.fromHabit.joinToString(" · "), null)
         p.parsed.hints.forEach { h ->
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.warn.copy(alpha = 0.14f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Info, null, tint = c.warn, modifier = Modifier.size(18.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.warn.copy(alpha = 0.14f)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Info, null, tint = c.warn, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(h, style = MaterialTheme.typography.bodySmall, color = c.text)
             }

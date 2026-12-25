@@ -75,7 +75,7 @@ class Nav {
     fun leaveWithoutSaving() { askLeave = false; unsaved = null; pop() }
 
     fun push(r: Route) { stack += r }
-    fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false
+    fun pop(): Boolean = if (stack.isNotEmpty()) { topAction = null; unsaved = null; stack.removeAt(stack.lastIndex); true } else false
     fun replace(r: Route) { if (stack.isNotEmpty()) stack[stack.lastIndex] = r else stack += r }
     fun home(t: Tab) { stack.clear(); tab = t }
     fun say(text: String, action: String? = null, onAction: (() -> Unit)? = null) { toast = Toast(text, action, onAction) }

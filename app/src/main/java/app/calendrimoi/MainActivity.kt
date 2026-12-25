@@ -1,91 +1,79 @@
 package app.calendrimoi
 
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
-import app.calendrimoi.data.PcSync
-import app.calendrimoi.ui.FitLabel
-import android.content.Intent
-import android.net.Uri
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarViewDay
-import androidx.compose.material.icons.filled.CalendarViewWeek
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
-import app.calendrimoi.ui.LocalNow
-import app.calendrimoi.ui.rememberClock
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import app.calendrimoi.ui.Alert
 import app.calendrimoi.ui.AgendaScreen
-import app.calendrimoi.ui.EventDraft
 import app.calendrimoi.ui.CalendarEditScreen
 import app.calendrimoi.ui.CalendarsScreen
 import app.calendrimoi.ui.CalendrimoiTheme
 import app.calendrimoi.ui.ConnectScreen
 import app.calendrimoi.ui.DayScreen
 import app.calendrimoi.ui.DeviceLinkScreen
+import app.calendrimoi.ui.EventDraft
 import app.calendrimoi.ui.EventEditScreen
 import app.calendrimoi.ui.EventScreen
+import app.calendrimoi.ui.FloatingTabs
 import app.calendrimoi.ui.GuideScreen
+import app.calendrimoi.ui.IconButton
 import app.calendrimoi.ui.ImportUri
 import app.calendrimoi.ui.LocalApp
+import app.calendrimoi.ui.LocalBottomPad
 import app.calendrimoi.ui.LocalNav
+import app.calendrimoi.ui.LocalNow
+import app.calendrimoi.ui.Messages
 import app.calendrimoi.ui.MonthScreen
-import app.calendrimoi.ui.WeekScreen
-import app.calendrimoi.ui.YearScreen
 import app.calendrimoi.ui.Nav
 import app.calendrimoi.ui.Onboarding
+import app.calendrimoi.ui.OneLine
 import app.calendrimoi.ui.Palette
 import app.calendrimoi.ui.QuickAddRequest
 import app.calendrimoi.ui.QuickAddSheet
 import app.calendrimoi.ui.Route
 import app.calendrimoi.ui.SearchScreen
 import app.calendrimoi.ui.SettingsScreen
+import app.calendrimoi.ui.SideTabs
+import app.calendrimoi.ui.SoftCurve
+import app.calendrimoi.ui.Source
 import app.calendrimoi.ui.SubScreen
 import app.calendrimoi.ui.SubscribeScreen
-import app.calendrimoi.ui.Source
 import app.calendrimoi.ui.Tab
+import app.calendrimoi.ui.TextButton
+import app.calendrimoi.ui.TopAppBar
+import app.calendrimoi.ui.WeekScreen
+import app.calendrimoi.ui.YearScreen
+import app.calendrimoi.ui.glassSource
+import app.calendrimoi.ui.rememberClock
+import app.calendrimoi.data.PcSync
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -198,7 +186,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Où l'on est : la profondeur (pour le sens du glissement), l'écran ouvert, l'onglet dessous. */
+private class Place(val depth: Int, val screen: Route?, val tab: Tab) {
+    val key: String = when (screen) {
+        null -> "tab:$tab"
+        is Route.EventEdit -> "s$depth:edit${System.identityHashCode(screen.draft)}"
+        else -> "s$depth:$screen"
+    }
+    override fun equals(other: Any?) = other is Place && other.key == key
+    override fun hashCode() = key.hashCode()
+}
+
 @Composable
 private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
     val nav = LocalNav.current
@@ -219,12 +217,12 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
 
     val top = nav.stack.lastOrNull()
     BackHandler(enabled = top != null) { nav.back() }
-    if (nav.askLeave) AlertDialog(
-        onDismissRequest = { nav.askLeave = false },
+    if (nav.askLeave) Alert(
+        onDismissRequest = { nav.askLeave = false }, danger = true,
         title = { Text("Abandonner les modifications ?") },
         text = { Text("Ce que vous avez changé ne sera pas enregistré.") },
-        confirmButton = { TextButton({ nav.leaveWithoutSaving() }) { Text("Abandonner", color = c.bad) } },
-        dismissButton = { TextButton({ nav.askLeave = false }) { Text("Continuer") } },
+        confirmButton = { TextButton({ nav.leaveWithoutSaving() }) { OneLine("Abandonner") } },
+        dismissButton = { TextButton({ nav.askLeave = false }) { OneLine("Continuer") } },
     )
     BackHandler(enabled = top == null && (nav.tab != Tab.MONTH || nav.showYear)) { if (nav.showYear) nav.showYear = false else nav.tab = Tab.MONTH }
     val snack = remember { SnackbarHostState() }
@@ -235,73 +233,66 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
         nav.toast = null
     }
 
-    Scaffold(
-        containerColor = c.background,
-        snackbarHost = { SnackbarHost(snack) },
-        topBar = {
-            if (top != null) {
-                TopAppBar(
-                    title = { Text(top.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
-                    navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-                    actions = { nav.topAction?.let { a -> TextButton(a.run) { Text(a.label, color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium) } } },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background, titleContentColor = c.text, navigationIconContentColor = c.text),
-                )
-            }
-        },
-        floatingActionButton = {
-            if (top == null) FloatingActionButton(
-                onClick = { nav.quickAdd = QuickAddRequest(day = if (nav.tab == Tab.MONTH || nav.tab == Tab.DAY || nav.tab == Tab.WEEK) nav.day.takeIf { it != LocalDate.now() } else null) },
-                containerColor = c.accent, contentColor = c.onAccent,
-            ) { Icon(Icons.Default.Add, "Nouvel évènement") }
-        },
-        bottomBar = {
-            if (top == null) {
-                NavigationBar(containerColor = c.card) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = nav.tab == t,
-                            onClick = { if (t == Tab.MONTH && nav.tab == Tab.MONTH) nav.showYear = false; nav.tab = t },
-                            icon = {
-                                Icon(when (t) {
-                                    Tab.MONTH -> Icons.Default.CalendarMonth
-                                    Tab.AGENDA -> Icons.Default.ViewAgenda
-                                    Tab.DAY -> Icons.Default.CalendarViewDay
-                                    Tab.WEEK -> Icons.Default.CalendarViewWeek
-                                    Tab.CALENDARS -> Icons.Default.Layers
-                                }, null)
-                            },
-                            label = { FitLabel(t.label, MaterialTheme.typography.labelMedium, androidx.compose.material3.LocalContentColor.current) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = c.accent, selectedTextColor = c.accent, indicatorColor = c.accent.copy(alpha = 0.14f),
-                                unselectedIconColor = c.textSecondary, unselectedTextColor = c.textSecondary,
-                            ),
-                        )
+    val behind = rememberGraphicsLayer()
+    val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val onTab = { t: Tab -> if (t == Tab.MONTH && nav.tab == Tab.MONTH) nav.showYear = false; nav.tab = t }
+    val onAdd = { nav.quickAdd = QuickAddRequest(day = if (nav.tab == Tab.MONTH || nav.tab == Tab.DAY || nav.tab == Tab.WEEK) nav.day.takeIf { it != LocalDate.now() } else null) }
+    // Un écran retrouvé avec « retour » garde son défilement ; un écran fermé l'oublie
+    val holder = rememberSaveableStateHolder()
+    val opened = remember { mutableMapOf<String, Int>() }
+    LaunchedEffect(nav.stack.size, top) {
+        opened.filterValues { it > nav.stack.size }.keys.toList().forEach { holder.removeState(it); opened.remove(it) }
+    }
+
+    CompositionLocalProvider(LocalContentColor provides c.text) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(c.background)) {
+            val wide = maxWidth >= 840.dp
+            Row(Modifier.fillMaxSize()) {
+                if (wide) SideTabs(nav.tab, { t -> if (nav.unsaved?.invoke() == true) nav.back() else { nav.stack.clear(); nav.topAction = null; nav.unsaved = null; onTab(t) } }, onAdd)
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // Un écran ouvert arrive de la droite et repart par là, comme une feuille posée sur l'autre
+                    AnimatedContent(Place(nav.stack.size, top, nav.tab), Modifier.fillMaxSize().then(if (top == null && !wide) Modifier.glassSource(behind) else Modifier),
+                        contentKey = { it.key }, label = "écran", transitionSpec = {
+                            val s = tween<IntOffset>(320, easing = SoftCurve)
+                            when {
+                                targetState.depth > initialState.depth -> (slideInHorizontally(s) { it } togetherWith slideOutHorizontally(s) { -it / 4 }).apply { targetContentZIndex = 1f }
+                                targetState.depth < initialState.depth -> (slideInHorizontally(s) { -it / 4 } togetherWith slideOutHorizontally(s) { it }).apply { targetContentZIndex = -1f }
+                                else -> EnterTransition.None togetherWith ExitTransition.None
+                            }.using(null)
+                        }) { place ->
+                        val padding = PaddingValues(bottom = navBar)
+                        CompositionLocalProvider(LocalBottomPad provides navBar + if (wide) 24.dp else 88.dp) {
+                            Box(Modifier.fillMaxSize().background(c.background), contentAlignment = Alignment.TopCenter) {
+                                val screen = place.screen
+                                if (screen == null) Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+                                    val list = Modifier.widthIn(max = 720.dp).fillMaxSize()
+                                    when (place.tab) {
+                                        Tab.MONTH -> if (nav.showYear) YearScreen(padding) else Box(list) { MonthScreen() }
+                                        Tab.WEEK -> WeekScreen(padding)
+                                        Tab.AGENDA -> Box(list) { AgendaScreen() }
+                                        Tab.DAY -> DayScreen(padding)
+                                        Tab.CALENDARS -> Box(list) { CalendarsScreen() }
+                                    }
+                                } else {
+                                    opened[place.key] = place.depth
+                                    holder.SaveableStateProvider(place.key) {
+                                        Column(Modifier.widthIn(max = 720.dp).fillMaxSize().imePadding()) {
+                                            // Écran en train de partir : ses boutons ne font plus rien
+                                            val here = nav.stack.size == place.depth && nav.stack.lastOrNull() == screen
+                                            TopAppBar(
+                                                title = { OneLine(screen.title) },
+                                                navigationIcon = { IconButton({ if (here) nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") } },
+                                                actions = { if (here) nav.topAction?.let { a -> TextButton(a.run) { Text(a.label) } } },
+                                            )
+                                            Opened(screen, padding)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-            }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().background(c.background)) {
-            AnimatedContent(top ?: nav.tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
-                val sub = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
-                val tab = Modifier.fillMaxSize().statusBarsPadding()
-                when (screen) {
-                    Tab.MONTH -> Box(tab) { if (nav.showYear) YearScreen(padding) else MonthScreen(padding) }
-                    Tab.WEEK -> Box(tab) { WeekScreen(padding) }
-                    Tab.AGENDA -> Box(tab) { AgendaScreen(padding) }
-                    Tab.DAY -> Box(tab) { DayScreen(padding) }
-                    Tab.CALENDARS -> Box(tab) { CalendarsScreen(padding) }
-                    is Route.EventView -> Box(sub) { EventScreen(screen.eventId, screen.start, padding) }
-                    is Route.EventEdit -> Box(sub) { EventEditScreen(screen.draft, padding) }
-                    is Route.Settings -> Box(sub) { SettingsScreen(padding) }
-                    is Route.Sub -> Box(sub) { SubScreen(screen.page, padding) }
-                    is Route.Search -> Box(sub) { SearchScreen(padding) }
-                    is Route.Connect -> Box(sub) { ConnectScreen(padding) }
-                    is Route.Guide -> Box(sub) { GuideScreen(screen.source, padding) }
-                    is Route.DeviceLink -> Box(sub) { DeviceLinkScreen(padding) }
-                    is Route.Subscribe -> Box(sub) { SubscribeScreen(screen.source, screen.url, padding) }
-                    is Route.CalendarEdit -> Box(sub) { CalendarEditScreen(screen.id, padding) }
-                    else -> Unit
+                    if (top == null && !wide) FloatingTabs(nav.tab, behind, Modifier.align(Alignment.BottomCenter).padding(bottom = maxOf(navBar, 10.dp)), onTab, onAdd)
+                    Messages(snack, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = navBar + if (top == null && !wide) 84.dp else 16.dp))
                 }
             }
         }
@@ -312,4 +303,18 @@ private fun Root(incomingIcs: Uri?, onIcsHandled: () -> Unit) {
         if (u.scheme == "webcal" || u.scheme == "webcals") { LaunchedEffect(u) { nav.push(Route.Subscribe(Source.OTHER, u.toString())); onIcsHandled() } }
         else ImportUri(u, onIcsHandled)
     }
+}
+
+@Composable
+private fun Opened(screen: Route, padding: PaddingValues) = when (screen) {
+    is Route.EventView -> EventScreen(screen.eventId, screen.start, padding)
+    is Route.EventEdit -> EventEditScreen(screen.draft, padding)
+    is Route.Settings -> SettingsScreen(padding)
+    is Route.Sub -> SubScreen(screen.page, padding)
+    is Route.Search -> SearchScreen(padding)
+    is Route.Connect -> ConnectScreen(padding)
+    is Route.Guide -> GuideScreen(screen.source, padding)
+    is Route.DeviceLink -> DeviceLinkScreen(padding)
+    is Route.Subscribe -> SubscribeScreen(screen.source, screen.url, padding)
+    is Route.CalendarEdit -> CalendarEditScreen(screen.id, padding)
 }
