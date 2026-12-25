@@ -239,7 +239,7 @@ class Backup(
             @Suppress("DEPRECATION")
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Calendrimoi").apply { mkdirs() }
             val f = File(dir, FILE_NAME)
-            f.writeBytes(bytes)
+            try { f.writeBytes(bytes) } catch (_: IOException) { throw BackupException("Autorisez l'accès au stockage dans les paramètres du téléphone, ou choisissez un autre emplacement.") }
             prefs.backupUri = Uri.fromFile(f).toString()
             return "Téléchargements › Calendrimoi › $FILE_NAME".also { prefs.backupWhere = it }
         }

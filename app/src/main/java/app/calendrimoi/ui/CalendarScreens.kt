@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -83,8 +84,10 @@ fun OccRow(o: Occ, day: LocalDate? = null, showDate: Boolean = false, first: Boo
     val nav = LocalNav.current
     val now = LocalNow.current
     val past = o.end <= now
-    GroupRow(first, last, inset = 94.dp, onClick = if (o.cal.id != -1L) ({ nav.push(Route.EventView(o.event.id, o.start)) }) else null) {
-        Column(Modifier.width(62.dp).padding(end = 6.dp)) {
+    // Colonne des heures : plus large avec un gros texte, pour ne pas toucher le trait de couleur
+    val hours = 62.dp + 40.dp * (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f)
+    GroupRow(first, last, inset = hours + 32.dp, onClick = if (o.cal.id != -1L) ({ nav.push(Route.EventView(o.event.id, o.start)) }) else null) {
+        Column(Modifier.width(hours).padding(end = 6.dp)) {
             when {
                 o.allDay -> FitLabel("Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
                 day != null && o.multiDay && o.start.toLocalDate() != day -> FitLabel(if (o.lastDay == day) "→ ${Fmt.time(o.end)}" else "Journée", MaterialTheme.typography.labelMedium, c.textSecondary)
@@ -150,14 +153,40 @@ fun MonthScreen() {
     val name = Fmt.month(month.atDay(1)).replaceFirstChar { it.uppercase() }
     // La carte suit le nombre de semaines du mois affiché
     val gridHeight by animateDpAsState(cellHeight() * weeksShown(month), tween(220), label = "hauteur du mois")
-    TitledList(Fmt.monthYear(month.atDay(1))) {
+    val state = rememberLazyListState()
+    val density = LocalDensity.current
+    val bar = with(density) { 44.dp.toPx() }
+    // Grille et nom du jour sortis de l'écran : la petite barre dit de quel jour est la liste
+    val pastHeader by remember(state) { derivedStateOf { (state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > bar }?.index ?: 0) > 2 } }
+    // Jour touché dans la grille : sa liste ne doit pas rester cachée sous la barre (petit écran, gros texte)
+    var reveal by remember { mutableStateOf<LocalDate?>(null) }
+    val cell = cellHeight()
+    LaunchedEffect(reveal, dayList) {
+        val d = reveal ?: return@LaunchedEffect
+        if (dayList == null) return@LaunchedEffect
+        withFrameNanos { }
+        val info = state.layoutInfo
+        val grid = info.visibleItemsInfo.firstOrNull { it.index == 1 }
+        if (grid != null) with(density) {
+            val head = info.visibleItemsInfo.firstOrNull { it.index == 2 }
+            val end = if (head != null) head.offset + head.size else grid.offset + grid.size + 76.dp.roundToPx()
+            val hidden = end + 60.dp.toPx() - (info.viewportEndOffset - info.afterContentPadding)
+            // La semaine du jour choisi reste visible
+            val monday = d.withDayOfMonth(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val room = grid.offset + 28.dp.toPx() + cell.toPx() * (ChronoUnit.DAYS.between(monday, d) / 7) - bar
+            val by = minOf(hidden, room)
+            if (by > 0) state.animateScrollBy(by)
+        }
+        reveal = null
+    }
+    TitledList(if (pastHeader) Fmt.dayTitle(nav.day, today) else Fmt.monthYear(month.atDay(1)), state = state) {
         item { TabHeader(name, sub = month.year.toString(), onTitle = { nav.showYear = true }, showToday = nav.day != today, onToday = { nav.day = today }) }
         item {
             Column(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(22.dp)).background(c.card).padding(horizontal = 4.dp, vertical = 10.dp)) {
                 WeekdayLabels(app.prefs.showWeekNumbers)
                 HorizontalPager(pager, Modifier.fillMaxWidth().height(gridHeight), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
                     MonthGrid(base.plusMonths((page - MID).toLong()), nav.day, today, app.prefs.showWeekNumbers) { d ->
-                        if (d == nav.day) { nav.tab = Tab.DAY } else nav.day = d
+                        if (d == nav.day) { nav.tab = Tab.DAY } else { nav.day = d; reveal = d }
                     }
                 }
             }
@@ -214,7 +243,7 @@ private fun MonthGrid(ym: YearMonth, selected: LocalDate, today: LocalDate, week
                     style = MaterialTheme.typography.labelSmall, color = c.textSecondary.copy(alpha = 0.7f), textAlign = TextAlign.Center)
                 for (i in 0 until 7) {
                     val d = first.plusDays(w * 7L + i)
-                    DayCell(d, d.month == ym.month, d == today, d == selected, data?.get(d).orEmpty(), Modifier.weight(1f)) { onDay(d) }
+                    DayCell(d, today, d.month == ym.month, d == selected, data?.get(d).orEmpty(), Modifier.weight(1f)) { onDay(d) }
                 }
             }
         }
@@ -222,13 +251,18 @@ private fun MonthGrid(ym: YearMonth, selected: LocalDate, today: LocalDate, week
 }
 
 @Composable
-private fun DayCell(d: LocalDate, inMonth: Boolean, isToday: Boolean, isSelected: Boolean, list: List<Occ>, modifier: Modifier, onClick: () -> Unit) {
+private fun DayCell(d: LocalDate, today: LocalDate, inMonth: Boolean, isSelected: Boolean, list: List<Occ>, modifier: Modifier, onClick: () -> Unit) {
     val c = Palette.colors
+    val isToday = d == today
     val weekend = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
     Column(
         modifier.height(cellHeight()).padding(1.dp).clip(RoundedCornerShape(12.dp))
             .background(if (isSelected) c.accent.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick).padding(top = 3.dp, start = 2.dp, end = 2.dp),
+            .clickable(onClickLabel = if (isSelected) "Ouvrir la journée" else "Choisir ce jour", role = Role.Button, onClick = onClick)
+            .semantics {
+                selected = isSelected
+                contentDescription = Fmt.dayLong(d, today) + (if (isToday) ", aujourd'hui" else "") + when (list.size) { 0 -> ""; 1 -> ", 1 évènement"; else -> ", ${list.size} évènements" }
+            }.padding(top = 3.dp, start = 2.dp, end = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

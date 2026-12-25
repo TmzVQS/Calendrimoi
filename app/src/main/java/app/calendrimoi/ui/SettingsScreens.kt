@@ -224,7 +224,7 @@ fun rememberRestore(onRestored: () -> Unit = {}): () -> Unit {
     val pick = rememberLauncherForActivityResult(OpenInBackupFolder()) { u -> if (u != null) { uri = u; pw = ""; error = null } }
     uri?.let { u ->
         AlertDialog(
-            onDismissRequest = { if (!busy) uri = null },
+            onDismissRequest = { uri = null },
             title = { Text("Restaurer la sauvegarde") },
             text = {
                 Column {
@@ -245,7 +245,11 @@ fun rememberRestore(onRestored: () -> Unit = {}): () -> Unit {
                             nav.say("Restauré : ${r.calendars} calendrier(s), ${r.events} évènement(s)")
                             app.scope.launch { app.syncAll(force = true) }
                             onRestored()
-                        } catch (t: Throwable) { error = t.message ?: "Impossible de lire cette sauvegarde." }
+                        } catch (t: Throwable) {
+                            error = t.message ?: "Impossible de lire cette sauvegarde."
+                            // Fenêtre fermée entre-temps : on le dit quand même
+                            if (uri == null) nav.say("Restauration impossible : $error")
+                        }
                         busy = false
                     }
                 }, enabled = pw.isNotEmpty() && !busy) { Text("Restaurer") }
@@ -272,6 +276,15 @@ private fun BackupPage() {
     val restore = rememberRestore()
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u ->
         if (u != null) { app.backup.useFile(u); if (app.backup.hasPassword) scope.launch { app.backup.runNow() } }
+    }
+
+    val backUp = { scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") }; Unit }
+    // Android 9 : écrire dans Téléchargements demande une autorisation (refusée : l'erreur dit quoi faire)
+    val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { backUp() }
+    val saveNow = {
+        if (Build.VERSION.SDK_INT < 29 && !app.prefs.backupUri.startsWith("content") && ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
+            askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        else backUp()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -301,7 +314,7 @@ private fun BackupPage() {
                 app.backup.setPassword(pw1)
                 app.prefs.backupAuto = true; auto = true
                 hasPw = true; changing = false; pw1 = ""; pw2 = ""
-                scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") }
+                saveNow()
             }, enabled = pw1.length >= BackupCrypto.MIN_PASSWORD && pw1 == pw2)
             if (changing) { Spacer(Modifier.height(8.dp)); TextButton({ changing = false }) { Text("Annuler") } }
             if (!changing) {
@@ -328,12 +341,12 @@ private fun BackupPage() {
             }
             if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent)
             Spacer(Modifier.height(8.dp))
-            PrimaryButton("Sauvegarder maintenant", { scope.launch { if (app.backup.runNow()) nav.say("Sauvegarde faite") } }, icon = Icons.Rounded.Backup)
+            PrimaryButton("Sauvegarder maintenant", { saveNow() }, icon = Icons.Rounded.Backup)
         }
         if (hasPw && !changing) MenuCard {
             SwitchRow("Automatique", "À chaque changement", auto) { auto = it; app.prefs.backupAuto = it; if (it) app.backup.schedule(0) }
             MenuRow(Icons.Rounded.FolderOpen, Tint.blue, "Choisir un autre emplacement") { saveAs.launch(Backup.FILE_NAME) }
-            if (app.prefs.backupUri.isNotEmpty() && !app.prefs.backupUri.contains("media")) MenuRow(Icons.Rounded.Download, Tint.teal, "Revenir au dossier Téléchargements") { app.backup.useDefault(); scope.launch { app.backup.runNow() } }
+            if (app.prefs.backupUri.isNotEmpty() && !app.prefs.backupUri.contains("media")) MenuRow(Icons.Rounded.Download, Tint.teal, "Revenir au dossier Téléchargements") { app.backup.useDefault(); saveNow() }
             MenuRow(Icons.Rounded.IosShare, Tint.violet, "Envoyer une copie", "Proton Drive, e-mail…") {
                 scope.launch { runCatching { app.backup.buildForSharing() }.onSuccess { share(ctx, it, "application/octet-stream", null, "Sauvegarde Calendrimoi") }.onFailure { nav.say(it.message ?: "Erreur") } }
             }

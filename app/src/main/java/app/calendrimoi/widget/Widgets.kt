@@ -338,7 +338,8 @@ private fun MonthContent(context: Context, today: LocalDate, first: LocalDate, d
             }
             val showNext = size.height >= 330.dp && next.isNotEmpty()
             val cellH = ((size.height.value - 64 - (if (showNext) 84 else 0)) / weeks).coerceIn(22f, 48f)
-            for (w in 0 until weeks) {
+            // Dans sa propre colonne : au-delà de 10 éléments, Glance n'affiche pas la suite (les prochains rendez-vous manquaient)
+            Column(GlanceModifier.fillMaxWidth()) { for (w in 0 until weeks) {
                 Row(GlanceModifier.fillMaxWidth()) {
                     for (i in 0 until 7) {
                         val d = first.plusDays(w * 7L + i)
@@ -367,7 +368,7 @@ private fun MonthContent(context: Context, today: LocalDate, first: LocalDate, d
                         }
                     }
                 }
-            }
+            } }
             if (showNext) {
                 Spacer(GlanceModifier.height(4.dp))
                 next.take(2).forEach { OccLine(context, it, showDay = true) }
