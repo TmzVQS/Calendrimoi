@@ -82,7 +82,7 @@ Les calendriers reliés restent utilisables hors ligne : les changements partent
 
 ## Sur l'ordinateur
 
-Avec [DomoTech](https://github.com/TmzVQS/DomoTech) (Mac, Windows, Linux), votre agenda s'affiche aussi sur l'ordinateur (mois, jour, à venir), et vous pouvez y **ajouter, modifier ou supprimer des rendez-vous** : ils arrivent dans Calendrimoi au prochain passage de DomoTech sur le Wi-Fi de la maison. Tout reste chiffré avec votre mot de passe de sauvegarde, sans compte ni cloud. Si vous modifiez le même rendez-vous sur le téléphone entre-temps, c'est la version du téléphone qui est gardée.
+Avec [DomoTech](https://github.com/TmzVQS/DomoTech) (Mac, Windows, Linux), votre agenda s'affiche aussi sur l'ordinateur (mois, semaine, jour, agenda, année, recherche), avec le temps de trajet, les villes proposées, le rendez-vous écrit en une phrase et des rappels. Vous pouvez y **ajouter, modifier ou supprimer des rendez-vous** : ils arrivent dans Calendrimoi au prochain passage de DomoTech sur le Wi-Fi de la maison. Tout reste chiffré avec votre mot de passe de sauvegarde, sans compte ni cloud. Si vous modifiez le même rendez-vous sur le téléphone entre-temps, c'est la version du téléphone qui est gardée.
 
 ## Confidentialité
 
